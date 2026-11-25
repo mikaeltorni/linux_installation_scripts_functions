@@ -1,12 +1,28 @@
-# Linux Installation Scripts Functions — Bash Installer Component Framework
+# Linux Installation Scripts Functions — Bash installer component framework
 
-[![Last commit: 2026-11-25](docs/badges/last-commit.svg)](https://github.com/mikaeltorni/linux_installation_scripts_functions/commits/master)
-[![Commits in 30 days: 4](docs/badges/commit-activity.svg)](https://github.com/mikaeltorni/linux_installation_scripts_functions/graphs/commit-activity)
-[![Open issues: 0](docs/badges/issues.svg)](https://github.com/mikaeltorni/linux_installation_scripts_functions/issues)
-
-GitHub default-branch activity measured on 2026-11-25.
+[![Last commit](https://img.shields.io/github/last-commit/mikaeltorni/linux_installation_scripts_functions)](https://github.com/mikaeltorni/linux_installation_scripts_functions/commits/master)
+[![Commit activity](https://img.shields.io/github/commit-activity/m/mikaeltorni/linux_installation_scripts_functions)](https://github.com/mikaeltorni/linux_installation_scripts_functions/graphs/commit-activity)
+[![Issues](https://img.shields.io/github/issues/mikaeltorni/linux_installation_scripts_functions)](https://github.com/mikaeltorni/linux_installation_scripts_functions/issues)
 
 Linux Installation Scripts Functions is a Bash installer component framework for building terminal menus, selecting setup modules, and packaging offline support.
+
+Use the framework when several Bash installers need the same component menu, installation detection, and offline bootstrap.
+
+[Installation guide](#bash-installer-component-framework-quickstart) · [MT Stack project guide](https://github.com/mikaeltorni/mt_stack#related-linux-setup-projects) · [MIT License](LICENSE.md)
+
+## Inspect the installer components
+
+On Ubuntu, list the installer components and their defaults before choosing what to install.
+
+```bash
+git clone https://github.com/mikaeltorni/linux_installation_scripts_functions.git
+cd linux_installation_scripts_functions
+bash install.sh --list-components
+```
+
+The catalog gives the component ID, label, and default state for each selection.
+
+![Terminal output from the installer query, showing component IDs, labels and default states.](docs/component-catalog.png)
 
 [Module installation](#installing-this-repository-as-modules) · [Consumer setup](#how-a-repository-uses-it) · [Generated support](#generated-standalone-installer-support) · [Tests](#tests) · [MIT license](#license)
 
@@ -24,7 +40,7 @@ The list includes the terminal menu, component runtime, and installer helpers.
 Both queries preserve the deployment cache.
 
 The framework is the source for shared tooling used by the
-[`installation_scripts`](https://github.com/mikaeltorni/installation_scripts)
+`installation_scripts`
 setup chain. Standalone owners can ship the generated MIT-licensed library
 subset in `.installer-support/` for offline discovery. Maintainers can also
 override the framework checkout during development.
@@ -36,8 +52,7 @@ on no other setup repository. Every component-aware installer in the chain
 depends on *it* — loaded from a sibling checkout when present, otherwise
 downloaded on demand — so a missing checkout never blocks an installation.
 
-See the full cross-repository map in
-[installation_scripts/DEPENDENCIES.md](https://github.com/mikaeltorni/installation_scripts/blob/master/DEPENDENCIES.md).
+See the [public MT Stack project guide](https://github.com/mikaeltorni/mt_stack#related-linux-setup-projects) for standalone installation options.
 
 ## What's here
 
