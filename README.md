@@ -272,7 +272,9 @@ device selection) and `ISC_POSTFLIGHT` for end-of-run summaries.
   When omitted, detection falls back to an **install receipt** — a marker file
   the runtime writes automatically after the install function succeeds (under
   `${XDG_STATE_HOME:-~/.local/state}/isc/receipts/<repo>/<id>`), so detection
-  works for every component with no extra code.
+  works for every component with no extra code. Installers that load
+  `run_as_target` write and remove default receipts as the desktop user.
+  An explicit `ISC_RECEIPT_DIR` uses the installer's own identity.
 * `uninstall_fn` reverses the installation. When omitted, the component cannot be
   reversed from the menu; its `[u]` action only clears the receipt (a safe,
   non-destructive fallback for components whose reversal would be ambiguous).
