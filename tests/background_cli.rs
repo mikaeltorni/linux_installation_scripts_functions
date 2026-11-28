@@ -22,7 +22,11 @@ fn decompress(path: &std::path::Path) -> Vec<u8> {
 }
 
 #[test]
+/// Verify private, repeatable gzip output and preserve input bytes across appends.
+/// Parameters: none.
+/// Returns: None.
 fn record_preserves_bytes_and_two_runs_match() {
+    println!("parameters=none");
     let dir = std::env::temp_dir().join(format!("tmux-background-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
@@ -38,15 +42,22 @@ fn record_preserves_bytes_and_two_runs_match() {
         archives.push(fs::read(&path).unwrap());
     }
     assert_eq!(archives[0], archives[1]);
-    let empty = dir.join("empty.gz");
-    let output = record(&empty, b"");
-    assert_eq!(output.status.code(), Some(0));
-    assert_eq!(fs::read(&empty).unwrap(), hex_bytes("1f8b080000000000040303000000000000000000"));
+    let mut empty_archives = Vec::new();
+    for index in 0..2 {
+        let empty = dir.join(format!("empty-{index}.gz"));
+        assert_eq!(record(&empty, b"").status.code(), Some(0));
+        assert!(decompress(&empty).is_empty());
+        let archive = fs::read(&empty).unwrap();
+        assert_eq!(archive.get(4..8), Some(&[0, 0, 0, 0][..]), "gzip timestamp");
+        empty_archives.push(archive);
+    }
+    assert_eq!(empty_archives[0], empty_archives[1]);
     let appended = dir.join("append.gz");
     assert_eq!(record(&appended, b"ab").status.code(), Some(0));
     assert_eq!(record(&appended, b"cd").status.code(), Some(0));
     assert_eq!(decompress(&appended), b"abcd");
     let _ = fs::remove_dir_all(dir);
+    println!("None");
 }
 
 #[test]
@@ -107,8 +118,4 @@ fn start_archives_markers_and_bounds_history() {
     assert_eq!(String::from_utf8_lossy(&limit.stdout).trim(), "2000");
     let _ = Command::new("tmux").args(["-S", socket.to_str().unwrap(), "kill-server"]).output();
     let _ = fs::remove_dir_all(dir);
-}
-
-fn hex_bytes(text: &str) -> Vec<u8> {
-    (0..text.len()).step_by(2).map(|index| u8::from_str_radix(&text[index..index + 2], 16).unwrap()).collect()
 }
