@@ -16,6 +16,7 @@ temporary receipt directory (ISC_RECEIPT_DIR), so no installer runs and no real
 system or user state changes.
 """
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -121,6 +122,43 @@ component_main "$@"
     assert result.returncode == 0, result.stdout + result.stderr
     assert (target_home / ".local/state/isc/receipts/demo/alpha").is_file()
     assert not (root_home / ".local/state/isc/receipts/demo/alpha").exists()
+
+
+def test_default_receipt_mutations_run_as_desktop_user(tmp_path):
+    """Check install and removal use the same identity for default receipts.
+
+    Parameters: tmp_path - isolated checkout state and command trace.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path}")
+    trace = tmp_path / "receipt-commands"
+    script = """
+set -euo pipefail
+source "$1/component_runtime.sh"
+shift
+run_as_target() {
+    printf '%s\\n' "$1" >> "$TRACE"
+    "$@"
+}
+comp_a() { :; }
+ISC_REPO_NAME=demo
+ISC_COMPONENTS=("alpha|Alpha|on|comp_a")
+component_main "$@"
+"""
+    state = tmp_path / "state"
+    env = dict(os.environ, XDG_STATE_HOME=str(state), TRACE=str(trace))
+    env.pop("ISC_RECEIPT_DIR", None)
+    receipt = state / "isc/receipts/demo/alpha"
+    for action, expected in (("--select", True), ("--uninstall", False)):
+        result = subprocess.run(
+            ["bash", "-c", script, "bash", str(REPO), action, "alpha"],
+            env=env, capture_output=True, text=True, check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        assert receipt.exists() == expected
+    assert trace.exists(), "receipt mutations bypassed run_as_target"
+    assert trace.read_text().splitlines() == ["mkdir", "tee", "rm"]
+    print(None)
 
 
 def test_detect_prefers_detect_function(tmp_path):
