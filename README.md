@@ -1,5 +1,7 @@
 # Linux Installation Scripts Functions — Bash installer component framework
 
+This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), a collection of independent Linux setup projects.
+
 [![Last commit](https://img.shields.io/github/last-commit/mikaeltorni/linux_installation_scripts_functions)](https://github.com/mikaeltorni/linux_installation_scripts_functions/commits/master)
 [![Commit activity](https://img.shields.io/github/commit-activity/m/mikaeltorni/linux_installation_scripts_functions)](https://github.com/mikaeltorni/linux_installation_scripts_functions/graphs/commit-activity)
 [![Issues](https://img.shields.io/github/issues/mikaeltorni/linux_installation_scripts_functions)](https://github.com/mikaeltorni/linux_installation_scripts_functions/issues)
