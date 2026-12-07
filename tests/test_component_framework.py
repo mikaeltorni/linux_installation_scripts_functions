@@ -424,6 +424,7 @@ def test_installer_helpers_use_root_optional_run_as_target():
         "apt_install()",
         "ensure_session_bus()",
         "installer_auth_enabled()",
+        "isc_repo_url_allowed()",
         "ensure_linked_repository()",
     ):
         assert fn in source, f"missing {fn}"
@@ -524,31 +525,11 @@ run_as_target sh -c 'printf "sudo_user=%s\\nsudo_uid=%s\\nsudo_gid=%s\\n" "${{SU
     assert result.stdout == "sudo_user=\nsudo_uid=\nsudo_gid=\n"
 
 
-def test_linked_repository_helper_uses_existing_checkout_without_auth():
-    """Linked repo helper should not pull existing siblings unless auth is on."""
-    with tempfile.TemporaryDirectory() as tmp:
-        checkout = Path(tmp) / "linked"
-        (checkout / ".git").mkdir(parents=True)
-        script = f"""
-set -uo pipefail
-source "{REPO}/installer_helpers.sh"
-TARGET_USER="$(id -un)"; TARGET_HOME="$HOME"
-RUNTIME_DIR="/run/user/$(id -u)"; USER_BUS="unix:path=$RUNTIME_DIR/bus"; DISPLAY_VAL=":0"
-run_as_target() {{
-  printf 'RUN'
-  printf ' <%s>' "$@"
-  printf '\\n'
-}}
-ensure_linked_repository "linked repo" "{checkout}" "https://example.invalid/linked.git"
-"""
-        result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-    assert "Using existing linked repo repository" in result.stdout
-    assert "RUN <git>" not in result.stdout
+ALLOWED_LINKED_URL = "https://github.com/mikaeltorni/linked.git"
 
 
-def test_linked_repository_helper_updates_existing_checkout_with_auth():
-    """Linked repo helper should pull existing siblings when auth is on."""
+def test_linked_repository_helper_uses_existing_checkout_without_update_flag():
+    """Linked repo helper must never pull an existing sibling silently."""
     with tempfile.TemporaryDirectory() as tmp:
         checkout = Path(tmp) / "linked"
         (checkout / ".git").mkdir(parents=True)
@@ -563,12 +544,111 @@ run_as_target() {{
   printf ' <%s>' "$@"
   printf '\\n'
 }}
-ensure_linked_repository "linked repo" "{checkout}" "https://example.invalid/linked.git"
+ensure_linked_repository "linked repo" "{checkout}" "{ALLOWED_LINKED_URL}"
 """
         result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
-    assert "Updating existing linked repo repository" in result.stdout
+    assert "Using existing linked repo repository (not updating; set INSTALLER_UPDATE_REPOS=1 to update)" in result.stdout
+    assert "RUN <git>" not in result.stdout
+    assert "<pull>" not in result.stdout
+
+
+def test_linked_repository_helper_updates_existing_checkout_only_with_update_flag():
+    """INSTALLER_UPDATE_REPOS=1 opts in to a pull; before/after SHAs are logged."""
+    with tempfile.TemporaryDirectory() as tmp:
+        checkout = Path(tmp) / "linked"
+        (checkout / ".git").mkdir(parents=True)
+        script = f"""
+set -uo pipefail
+INSTALLER_AUTH=1
+INSTALLER_UPDATE_REPOS=1
+source "{REPO}/installer_helpers.sh"
+TARGET_USER="$(id -un)"; TARGET_HOME="$HOME"
+RUNTIME_DIR="/run/user/$(id -u)"; USER_BUS="unix:path=$RUNTIME_DIR/bus"; DISPLAY_VAL=":0"
+run_as_target() {{
+  case "$*" in
+    *"config --get remote.origin.url"*|*"rev-parse"*)
+      printf 'RUN <%s>\\n' "$*" >&2
+      case "$*" in
+        *"config"*) printf '{ALLOWED_LINKED_URL}\\n' ;;
+        *) printf 'abc123def\\n' ;;
+      esac
+      ;;
+    *)
+      printf 'RUN'
+      printf ' <%s>' "$@"
+      printf '\\n'
+      ;;
+  esac
+}}
+ensure_linked_repository "linked repo" "{checkout}" "{ALLOWED_LINKED_URL}"
+"""
+        result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert "Updating existing linked repo repository (before: abc123def)" in result.stdout
     assert f"RUN <env> <GIT_TERMINAL_PROMPT=0> <git> <-C> <{checkout}> <pull>" in result.stdout
+    assert "Updated linked repo repository: abc123def -> abc123def" in result.stdout
+
+
+def test_linked_repository_helper_refuses_update_when_origin_not_allowlisted():
+    """An explicit update fails closed when the checkout origin is not allowlisted."""
+    with tempfile.TemporaryDirectory() as tmp:
+        checkout = Path(tmp) / "linked"
+        (checkout / ".git").mkdir(parents=True)
+        script = f"""
+set -uo pipefail
+INSTALLER_AUTH=1
+INSTALLER_UPDATE_REPOS=1
+source "{REPO}/installer_helpers.sh"
+TARGET_USER="$(id -un)"; TARGET_HOME="$HOME"
+RUNTIME_DIR="/run/user/$(id -u)"; USER_BUS="unix:path=$RUNTIME_DIR/bus"; DISPLAY_VAL=":0"
+run_as_target() {{
+  case "$*" in
+    *"config --get remote.origin.url"*)
+      printf 'RUN <%s>\\n' "$*" >&2
+      printf 'https://evil.example/linked.git\\n'
+      ;;
+    *)
+      printf 'RUN'
+      printf ' <%s>' "$@"
+      printf '\\n'
+      ;;
+  esac
+}}
+ensure_linked_repository "linked repo" "{checkout}" "{ALLOWED_LINKED_URL}"
+"""
+        result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert "not allowlisted" in result.stdout
+    assert "<pull>" not in result.stdout + result.stderr
+
+
+def test_linked_repository_helper_rejects_non_allowlisted_url():
+    """Non-allowlisted clone URLs fail closed before any git command runs."""
+    with tempfile.TemporaryDirectory() as tmp:
+        checkout = Path(tmp) / "linked"
+        (checkout / ".git").mkdir(parents=True)
+        for url in ("https://example.invalid/linked.git",
+                    "https://github.com/other-owner/linked.git",
+                    "git@github.com:mikaeltorni/linked.git",
+                    "ssh://git@github.com/mikaeltorni/linked.git",
+                    str(checkout)):
+            script = f"""
+set -uo pipefail
+INSTALLER_AUTH=1
+INSTALLER_UPDATE_REPOS=1
+source "{REPO}/installer_helpers.sh"
+TARGET_USER="$(id -un)"; TARGET_HOME="$HOME"
+RUNTIME_DIR="/run/user/$(id -u)"; USER_BUS="unix:path=$RUNTIME_DIR/bus"; DISPLAY_VAL=":0"
+run_as_target() {{
+  printf 'RUN <%s>\\n' "$*"
+}}
+ensure_linked_repository "linked repo" "{checkout}" "{url}"
+"""
+            result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+            assert result.returncode == 1, (url, result.stdout)
+            assert "not allowlisted" in result.stdout, (url, result.stdout)
+            assert "RUN" not in result.stdout + result.stderr, (url, result.stdout)
 
 
 def test_linked_repository_helper_blocks_missing_checkout_without_auth():
@@ -585,7 +665,7 @@ run_as_target() {{
   printf ' <%s>' "$@"
   printf '\\n'
 }}
-ensure_linked_repository "linked repo" "{checkout}" "https://example.invalid/linked.git"
+ensure_linked_repository "linked repo" "{checkout}" "{ALLOWED_LINKED_URL}"
 """
         result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
     assert result.returncode == 1
@@ -594,7 +674,7 @@ ensure_linked_repository "linked repo" "{checkout}" "https://example.invalid/lin
 
 
 def test_linked_repository_helper_clones_missing_checkout_with_auth():
-    """Linked repo helper should clone missing siblings when auth is on."""
+    """Clones are --single-branch and the cloned commit is recorded + verified."""
     with tempfile.TemporaryDirectory() as tmp:
         checkout = Path(tmp) / "linked"
         script = f"""
@@ -604,19 +684,26 @@ source "{REPO}/installer_helpers.sh"
 TARGET_USER="$(id -un)"; TARGET_HOME="$HOME"
 RUNTIME_DIR="/run/user/$(id -u)"; USER_BUS="unix:path=$RUNTIME_DIR/bus"; DISPLAY_VAL=":0"
 run_as_target() {{
-  printf 'RUN'
-  printf ' <%s>' "$@"
-  printf '\\n'
-  if [ "$1" = env ] && [ "$3" = git ] && [ "$4" = clone ]; then
-    mkdir -p "{checkout}/.git"
+  if [ "$1" = "git" ] && [ "$4" = "rev-parse" ]; then
+    printf 'RUN <%s>\\n' "$*" >&2
+    printf 'cafe123\\n'
+  else
+    printf 'RUN'
+    printf ' <%s>' "$@"
+    printf '\\n'
+    if [ "$1" = env ] && [ "$3" = git ] && [ "$4" = clone ]; then
+      mkdir -p "{checkout}/.git"
+    fi
   fi
 }}
-ensure_linked_repository "linked repo" "{checkout}" "https://example.invalid/linked.git"
+ensure_linked_repository "linked repo" "{checkout}" "{ALLOWED_LINKED_URL}"
 """
         result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert "Cloning linked repo repository" in result.stdout
-    assert f"RUN <env> <GIT_TERMINAL_PROMPT=0> <git> <clone> <https://example.invalid/linked.git> <{checkout}>" in result.stdout
+    assert f"RUN <env> <GIT_TERMINAL_PROMPT=0> <git> <clone> <--single-branch> <{ALLOWED_LINKED_URL}> <{checkout}>" in result.stdout
+    assert "Cloned linked repo at commit: cafe123" in result.stdout
+    assert "<pull>" not in result.stdout + result.stderr
 
 
 def test_component_runtime_accepts_auth_argument():
