@@ -217,10 +217,15 @@ hands control to it:
 ```bash
 # Load the shared installer component framework (single source of truth).
 ISC_FN_DIR="${ISC_FUNCTIONS_DIR:-$SCRIPT_DIR/../linux_installation_scripts_functions}"
+# Pin the exact framework commit: the full SHA recorded as source_revision in
+# .installer-support/manifest.json. Never curl|bash a mutable branch such as
+# master — the loader verifies every downloaded file against that manifest's
+# sha256 entries before sourcing it and aborts on any mismatch.
+ISC_FUNCTIONS_REF="${ISC_FUNCTIONS_REF:-33d7d1306ec15a46ac11523c540008efc132af08}"
 if [ -f "$ISC_FN_DIR/component_loader.sh" ]; then
   source "$ISC_FN_DIR/component_loader.sh"
 else
-  source <(curl -fsSL "https://raw.githubusercontent.com/mikaeltorni/linux_installation_scripts_functions/${ISC_FUNCTIONS_REF:-master}/component_loader.sh")
+  source <(curl -fsSL "https://raw.githubusercontent.com/mikaeltorni/linux_installation_scripts_functions/${ISC_FUNCTIONS_REF}/component_loader.sh")
 fi
 isc_activate_components
 source "$SCRIPT_DIR/installer/components.sh"   # repo-specific manifest
@@ -344,8 +349,21 @@ framework log file without printing the dump into the TUI.
 
 In the `installation_scripts` clean-install chain this repository is cloned as a
 sibling, so installers resolve it locally with no network call. Standalone, a
-single repository downloads the framework on demand. Set `ISC_FUNCTIONS_REF` to
-pin a branch/tag or `ISC_FUNCTIONS_RAW` for a private mirror.
+single repository downloads the framework on demand into the cache (step 5).
+
+Downloads are pinned and hash-verified. The default `ISC_FUNCTIONS_REF` is the
+full commit SHA recorded as `source_revision` in
+`.installer-support/manifest.json` — not a mutable branch — and after each
+framework file is downloaded, its sha256 is checked against the corresponding
+manifest entry **before** anything is sourced. A hash mismatch, a missing
+manifest, or a missing manifest entry aborts the whole load (fail closed); the
+manifest used is the repo-local one at `.installer-support/manifest.json`
+under the framework root or vendored copy. `ISC_FUNCTIONS_REF`,
+`ISC_FUNCTIONS_RAW` and `ISC_FUNCTIONS_REPO` remain available to select a
+different ref or a private mirror, but they only choose where files are fetched
+from — verification against the manifest still applies. The menu engine that
+`component_runtime.sh` downloads when no local `component_menu.sh` exists
+(`_isc_load_menu`) is pinned and verified the same way.
 
 ## Logging
 
@@ -405,6 +423,14 @@ deployment cache untouched.
 
 The default path is `${XDG_CACHE_HOME:-$HOME/.cache}/installation_scripts/components`.
 Set `ISC_INSTALL_DIR` to use a separate deployment directory.
+
+### Why is the curl|bash download pinned to a commit SHA?
+
+A mutable ref such as `master` lets any pushed change alter what `curl | bash`
+executes. The documented command therefore pins the full commit SHA from
+`.installer-support/manifest.json` (`source_revision`), and the loader verifies
+each downloaded framework file's sha256 against that manifest before sourcing
+it — a mismatch aborts the install instead of running unverified code.
 
 ### Can an owner discover installer components offline?
 
