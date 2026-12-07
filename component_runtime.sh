@@ -78,6 +78,97 @@ if ! declare -F isc_log >/dev/null 2>&1; then
   isc_log_error()   { :; }
 fi
 
+# Pinned framework revision: the full commit SHA recorded as source_revision in
+# .installer-support/manifest.json (never a mutable branch name).
+# component_loader.sh defines the same constant; this fallback keeps a
+# standalone-sourced runtime on the pinned ref as well.
+ISC_FUNCTIONS_PINNED_REF="${ISC_FUNCTIONS_PINNED_REF:-33d7d1306ec15a46ac11523c540008efc132af08}"
+
+# Integrity helpers shared with component_loader.sh, which is the primary
+# definition. They are defined here only when the loader has not already
+# provided them, so a standalone-sourced runtime can still verify a downloaded
+# file against the repo-local manifest before sourcing it (fail closed).
+if ! declare -F _isc_find_manifest >/dev/null 2>&1; then
+  # _isc_download - fetch one URL to a destination file with curl or wget.
+  # Parameters: $1 - URL to fetch; $2 - destination file path.
+  # Returns: 0 when the file was written; 1 when no downloader exists or the fetch failed.
+  _isc_download() {
+    local url="$1" dest="$2"
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL "$url" -o "$dest"
+    elif command -v wget >/dev/null 2>&1; then
+      wget -qO "$dest" "$url"
+    else
+      isc_log_error "neither curl nor wget available to download $url"
+      return 1
+    fi
+  }
+
+  # _isc_find_manifest - locate the repo-local integrity manifest for a framework
+  # directory: .installer-support/manifest.json under the framework root, or
+  # manifest.json at the root of a vendored support copy.
+  # Parameters: $1 - candidate framework root directory (may be empty).
+  # Returns: 0 and prints the manifest path when found; 1 when no manifest exists.
+  _isc_find_manifest() {
+    local dir="${1:-}" m
+    [[ -n "$dir" ]] || return 1
+    for m in "$dir/.installer-support/manifest.json" "$dir/manifest.json"; do
+      if [[ -f "$m" ]]; then
+        printf '%s\n' "$m"
+        return 0
+      fi
+    done
+    return 1
+  }
+
+  # _isc_manifest_expected_sha256 - print the manifest's expected sha256 for one
+  # framework file.
+  # Parameters: $1 - manifest.json path; $2 - file key relative to the framework root.
+  # Returns: 0 and prints the 64-hex digest; 1 when the manifest is unreadable or
+  #   has no entry for the key (fail closed).
+  _isc_manifest_expected_sha256() {
+    local manifest="$1" key="$2" hash=""
+    if command -v python3 >/dev/null 2>&1; then
+      hash="$(python3 -c 'import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        files = json.load(handle)["files"]
+    print(files[sys.argv[2]])
+except Exception:
+    sys.exit(1)' "$manifest" "$key" 2>/dev/null)" || return 1
+    elif command -v jq >/dev/null 2>&1; then
+      hash="$(jq -r --arg key "$key" '.files[$key] // empty' "$manifest" 2>/dev/null)" || return 1
+    else
+      isc_log_error "neither python3 nor jq available to read $manifest"
+      return 1
+    fi
+    [[ "$hash" =~ ^[0-9a-fA-F]{64}$ ]] || return 1
+    printf '%s\n' "$hash"
+  }
+
+  # _isc_verify_file_sha256 - verify one file's sha256 against its manifest entry
+  # before the file may be sourced.
+  # Parameters: $1 - manifest.json path; $2 - file path to verify; $3 - manifest key.
+  # Returns: 0 when the digest matches the manifest entry; 1 on mismatch, missing
+  #   entry, or unreadable file/manifest (fail closed).
+  _isc_verify_file_sha256() {
+    local manifest="$1" file="$2" key="$3" expected actual
+    expected="$(_isc_manifest_expected_sha256 "$manifest" "$key")" || {
+      isc_log_error "manifest $manifest has no usable sha256 entry for $key"
+      return 1
+    }
+    command -v sha256sum >/dev/null 2>&1 || { isc_log_error "sha256sum unavailable"; return 1; }
+    actual="$(sha256sum "$file" 2>/dev/null | awk '{print $1}')"
+    [[ -n "$actual" ]] || { isc_log_error "cannot hash $file"; return 1; }
+    if [[ "${actual,,}" != "${expected,,}" ]]; then
+      isc_log_error "sha256 mismatch for $key: expected $expected, got $actual"
+      return 1
+    fi
+    isc_log_debug "sha256 verified for $key"
+    return 0
+  }
+fi
+
 # Fallback status printer if the repository did not define msg().
 if ! declare -F msg >/dev/null 2>&1; then
   msg() { printf "\n==> %s\n" "$*"; }
@@ -652,8 +743,11 @@ EOF
 # Locate and source the shared menu engine, downloading it if necessary.
 #
 # Looks next to this runtime file first (the vendored copy), then falls back to
-# downloading from the installation_scripts repository. Returns non-zero if the
-# engine could not be made available.
+# downloading from the installation_scripts repository at the pinned commit.
+# The downloaded file is verified against the sha256 entry for it in the
+# repo-local .installer-support/manifest.json BEFORE it is sourced; any mismatch
+# or missing manifest/entry aborts the load (fail closed). Returns non-zero if
+# the engine could not be made available.
 _isc_load_menu() {
   declare -F cm_single_submenu >/dev/null 2>&1 && return 0
   local here menu
@@ -667,19 +761,57 @@ _isc_load_menu() {
     # shellcheck source=/dev/null
     source "$dir/component_menu.sh" && return 0
   done
-  local raw="${ISC_MENU_RAW_URL:-https://raw.githubusercontent.com/mikaeltorni/linux_installation_scripts_functions/master/component_menu.sh}"
+  # Default to the pinned full commit SHA (source_revision in
+  # .installer-support/manifest.json), never a mutable branch. ISC_MENU_RAW_URL
+  # still overrides the location, but the hash check below applies regardless.
+  local ref="${ISC_FUNCTIONS_REF:-$ISC_FUNCTIONS_PINNED_REF}"
+  local raw="${ISC_MENU_RAW_URL:-https://raw.githubusercontent.com/mikaeltorni/linux_installation_scripts_functions/${ref}/component_menu.sh}"
   isc_log_debug "menu engine not found locally — downloading from $raw"
-  local tmp
+  local tmp manifest="" m candidate remote_manifest
   tmp="$(mktemp 2>/dev/null)" || { isc_log_error "mktemp failed while fetching menu engine"; return 1; }
-  if command -v curl >/dev/null 2>&1 && curl -fsSL "$raw" -o "$tmp" 2>/dev/null; then
-    # shellcheck source=/dev/null
-    source "$tmp" && { rm -f "$tmp"; return 0; }
-  elif command -v wget >/dev/null 2>&1 && wget -qO "$tmp" "$raw" 2>/dev/null; then
-    # shellcheck source=/dev/null
-    source "$tmp" && { rm -f "$tmp"; return 0; }
+  if ! _isc_download "$raw" "$tmp"; then
+    rm -f "$tmp"
+    isc_log_error "could not download menu engine from $raw"
+    echo "ERROR: could not download the menu engine from $raw." >&2
+    return 1
   fi
-  rm -f "$tmp"
-  isc_log_error "could not load menu engine (no local copy and download failed)"
+  # Repo-local manifest first (the framework root, then this runtime's own
+  # vendored copy); otherwise fetch the manifest published beside the remote file.
+  for m in "${ISC_COMPONENT_LIB_DIR:-}" "$here"; do
+    if _isc_find_manifest "$m" >/dev/null 2>&1; then
+      manifest="$(_isc_find_manifest "$m")"
+      break
+    fi
+  done
+  if [[ -z "$manifest" ]]; then
+    remote_manifest="$tmp.manifest"
+    for candidate in "${raw%/*}/.installer-support/manifest.json" "${raw%/*}/manifest.json"; do
+      if _isc_download "$candidate" "$remote_manifest"; then
+        manifest="$remote_manifest"
+        break
+      fi
+    done
+    if [[ -z "$manifest" ]]; then
+      rm -f "$tmp" "$remote_manifest"
+      isc_log_error "no manifest.json available to verify component_menu.sh — aborting"
+      echo "ERROR: no manifest.json available to verify the downloaded component_menu.sh; aborting." >&2
+      return 1
+    fi
+  fi
+  # Verify the downloaded engine against the manifest BEFORE sourcing it.
+  if ! _isc_verify_file_sha256 "$manifest" "$tmp" "component_menu.sh"; then
+    rm -f "$tmp" "$tmp.manifest"
+    isc_log_error "sha256 verification failed for downloaded component_menu.sh — aborting"
+    echo "ERROR: sha256 verification failed for the downloaded component_menu.sh against $manifest; nothing was sourced." >&2
+    return 1
+  fi
+  # shellcheck source=/dev/null
+  if source "$tmp"; then
+    rm -f "$tmp" "$tmp.manifest"
+    return 0
+  fi
+  rm -f "$tmp" "$tmp.manifest"
+  isc_log_error "could not load menu engine (sourcing the verified download failed)"
   return 1
 }
 

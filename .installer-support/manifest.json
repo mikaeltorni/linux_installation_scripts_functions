@@ -1,0 +1,18 @@
+{
+  "files": {
+    "component_loader.sh": "e6008177a9475f908d1fe656814a8a7fd68ce00a93fd93277d783de566bbd2cb",
+    "component_logging.sh": "ef28e47e899832537ea23ba31c36e1b30d8e48f4609691c7592d7a80cfab6d41",
+    "component_menu.sh": "5e6958b9f1e42a56097c0460109849342e619ade3e352d27e966648e10b1257e",
+    "component_runtime.sh": "aa6add3ec8f7ca604939cebcd9cba93415785319b3cac3c76c61ab14e249e06f",
+    "installation_config.py": "d1ad54e02b5182d7fc57166579573a54e0852f624f338501339ee2c0780a9f2c",
+    "installation_config.sh": "b6095a5a71200af620a0ed5ec882e637d3b71725f079b715299bed0d10c58352",
+    "installer_helpers.sh": "70e0333944d816dbfcde1fbbf5c76348c7ee04d69c433548e6a4c4a0d66e277b",
+    "repeatable_fields.py": "6b0a0c61a2673aafb5ffd05041b4e2d490f3798cdeffca28155de286d51e65ce",
+    "safe_system_action.sh": "5bc965d494e6612ae02488f35d58ba960ee1c401e60c5d118f9c6b76a89118d8",
+    "tmux_background_output.py": "b9b29f8340effaf96bf21cf1928b5229ab111b6ca11d2ff4a6f86f42b5682669"
+  },
+  "license": "MIT",
+  "schema": 1,
+  "source_repository": "https://github.com/mikaeltorni/linux_installation_scripts_functions",
+  "source_revision": "33d7d1306ec15a46ac11523c540008efc132af08"
+}

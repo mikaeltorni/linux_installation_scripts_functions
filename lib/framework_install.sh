@@ -16,6 +16,9 @@
 #       component_logging.sh   - shared Bash leveled file logger
 #       logging_utils.py       - shared Python logging helper
 #       safe_system_action.sh  - guarded reboot/poweroff countdown
+#       .installer-support/manifest.json - integrity manifest; the loader verifies
+#         every downloaded/cached framework file against it (fail closed), so the
+#         download-cache fallback stays verifiable offline.
 #   - OPTIONAL (default-on, user-customizable): the menu engine, the per-repo
 #     runtime contract, and the shared install-time helpers. Each is one
 #     selectable component in installer/components.sh.
@@ -69,6 +72,10 @@ isc_install_core() {
   isc_deploy_file tmux_background_output.py || rc=1
   isc_deploy_file safe_system_action.sh || rc=1
   run_as_target chmod 0755 "$ISC_INSTALL_DIR/safe_system_action.sh" || rc=1
+  # Ship the integrity manifest with the core: component_loader.sh refuses to
+  # use cached/downloaded framework files without it (fail closed).
+  run_as_target mkdir -p "$ISC_INSTALL_DIR/.installer-support"
+  isc_deploy_file .installer-support/manifest.json || rc=1
   printf '%s\n' "$rc"
   return "$rc"
 }

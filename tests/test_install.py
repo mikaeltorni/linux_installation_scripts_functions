@@ -34,6 +34,7 @@ CORE_FILES = (
     "logging_utils.py",
     "safe_system_action.sh",
     "tmux_background_output.py",
+    ".installer-support/manifest.json",
 )
 OPTIONAL_FILES = {
     "menu": "component_menu.sh",
@@ -172,16 +173,32 @@ def test_select_single_module_installs_core_plus_only_that_module():
         assert not (install_dir / OPTIONAL_FILES["installer_helpers"]).exists(), out
 
 
+def _deployed_snapshot(root):
+    """Capture every deployed file's bytes, including nested directories.
+
+    Parameters: root - the deployment directory.
+    Returns: a mapping of relative path strings to file contents.
+    """
+    print(f"root={root}")
+    result = {
+        str(p.relative_to(root)): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+    print(result)
+    return result
+
+
 def test_install_is_idempotent():
     """Running --default twice succeeds and leaves identical content."""
     with tempfile.TemporaryDirectory() as tmp:
         install_dir = Path(tmp) / "components"
         rc1, _, err1 = run_install(["--default"], install_dir)
         assert rc1 == 0, err1
-        first = {p.name: p.read_text() for p in install_dir.iterdir()}
+        first = _deployed_snapshot(install_dir)
         rc2, _, err2 = run_install(["--default"], install_dir)
         assert rc2 == 0, err2
-        second = {p.name: p.read_text() for p in install_dir.iterdir()}
+        second = _deployed_snapshot(install_dir)
         assert first == second, "second run changed deployed content"
 
 
@@ -192,6 +209,8 @@ def test_installed_framework_matches_source():
         rc, _, err = run_install(["--all"], install_dir)
         assert rc == 0, err
         deployed = (*CORE_FILES, *OPTIONAL_FILES.values(), "installation_config.sh", "installation_config.py")
+        # The deployed manifest must be the repo-local integrity manifest.
+        assert (install_dir / ".installer-support" / "manifest.json").is_file()
         for name in deployed:
             assert (install_dir / name).read_text() == (REPO / name).read_text(), name
 
