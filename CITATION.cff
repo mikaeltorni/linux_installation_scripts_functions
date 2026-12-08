@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Linux Installation Scripts Functions, please cite this repository."
+title: Linux Installation Scripts Functions
+type: software
+authors:
+  - given-names: Mikael
+    family-names: Törni
+repository-code: https://github.com/mikaeltorni/linux_installation_scripts_functions
+license: MIT
+abstract: Linux Installation Scripts Functions is a Bash installer component framework for building terminal menus, selecting setup modules, and packaging offline support.
+keywords:
+  - bash
+  - installer-framework
+  - component-selection
+  - offline-installation
+  - terminal-menu
