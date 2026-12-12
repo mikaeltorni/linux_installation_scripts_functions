@@ -73,6 +73,8 @@ printf '%s' '{"commands":[["add",{"source":"first"}],["set",1,"env","USE_FIRST"]
 
 `installation-config` reads and writes the shared installation JSON. Its commands are `export --state-file PATH [--output PATH]`, `apply --config PATH --state-file PATH`, `diff --baseline PATH --current PATH`, and `roundtrip --state-file PATH`. `export` prints sorted JSON. `apply` writes the tab-separated state file. `diff` prints one change per line. `roundtrip` exits 0 when export and apply reproduce the same document. `is-empty`, `scope`, `repo-enabled`, and `component-ids` answer the installer's selection questions.
 
+The installation JSON document (`installation_configs/*.json`, `schema_version: 1`) has a top-level `repo` name and a `components` object; each component entry carries `on`, `favorite`, `startup`, `sticky`, `uninstall`, `workspace`, and `config_value` flags. `--config NAME` loads `installation_configs/NAME.json` (or a direct path); `default.json` and `empty.json` ship as the named baselines.
+
 `hotkey-capture` converts and stores accelerator fields. Its commands are `accel`, `display`, `modifier`, `add-modifier`, `config-get`, and `config-set`. `hotkey-capture accel super+shift+s` prints `<Super><Shift>s`. Interactive press-to-capture remains the Python engine.
 
 Component manifests may use a tenth `monitor` field (`1`-`9`, or `-` for none)
@@ -89,7 +91,9 @@ master menu discover the same nested screens without sourcing child internals.
 | `component_loader.sh` | Resolves and activates the framework from a sibling checkout or by downloading it; exposes `isc_activate_components`. |
 | `component_logging.sh` | Centralized, dependency-free leveled logging (`verbose`/`debug`/`info`/`warn`/`error`) written to a per-repository `.log/` file with timestamps and a context tag. Sourced automatically by the loader, runtime, and menu; degrades to silent no-ops when absent. |
 | `installer_helpers.sh` | Shared install-time helpers (`run_as_target`, `msg`, `need_cmd`, `apt_install`, linked-repository auth gating, session-bus/root guards, and sudo-deferral reporting) loaded through `isc_load_helpers`; uses the same best-effort file logger. |
-| `safe_system_action.sh` | Guarded reboot/poweroff entry point with an audible 10-to-1 countdown, Ctrl+C/SIGTERM cancellation, and an extended alert at 0. |
+| `safe_system_action.sh` | Guarded reboot/poweroff entry point. Usage: `safe_system_action.sh reboot|poweroff` (any other argument prints usage and exits 2). Plays an audible 10-to-1 countdown with an extended alert at 0; Ctrl+C/SIGTERM cancels before the action runs. Never call `systemctl reboot|poweroff` or `loginctl` directly from installer code — always go through this wrapper. |
+| `installation_config.sh` | Shell wrapper over `installation-config`/`installation_config.py`: reads and writes the shared installation JSON and tab-separated state file. |
+| `hotkey_capture.sh` | Shell wrapper exposing `isc_hotkey_to_accelerator`, `isc_prompt_hotkey_field`, and `isc_prompt_modifier_field` (press-to-capture, active with `ISC_HOTKEY_INTERACTIVE=1`; conflicts reported via `ISC_HOTKEY_CONFLICTS_FN`). |
 | `logging_utils.py` | Centralized Python logging helper for repository maintenance scripts and tests; provides idempotent `.log/` file logging and the standard `log_call` tracing decorator. |
 | `install.sh` | Component-based installer that deploys this framework as selectable modules (core always installed; menu/runtime/helpers optional, default-on). |
 | `installer/components.sh` | This repository's optional-module manifest consumed by the shared runtime. |
@@ -337,6 +341,24 @@ That action writes a quiet snapshot of every repository and component state
 (selected, installed, pending reconfigure, pending uninstall, or absent) to the
 framework log file without printing the dump into the TUI.
 
+### Menu key bindings
+
+| Key | Action |
+| --- | --- |
+| Up/Down arrows | Move the selection |
+| Space | Toggle the highlighted repository/component |
+| Enter | Apply the current selection |
+| `q` / Escape | Cancel (no install or removal) |
+| `a` / `n` | Select all / none |
+| `u` | Mark an installed component for uninstall (`✗`) |
+| `r` | Mark every installed component for reconfigure |
+| `f` | Toggle GNOME dock favourite for app rows (master menu) |
+| `s` | Toggle launch-at-login for app rows (master menu) |
+| `m` | Cycle the display monitor assignment for rows with a `monitor` field |
+| `1`–`9` | Assign workspace number (master menu) |
+| Right arrow (`→`) | Open a row's details/configure screen when it has one |
+| `l` | Log state snapshot (only with `ISC_MENU_DEBUG=1`) |
+
 ## Resolution order
 
 `isc_activate_components` looks for the framework in this order:
@@ -378,6 +400,17 @@ TUI is never corrupted) and the directory is created on demand:
 | `ISC_LOG_LEVEL` | `debug` | Minimum level recorded (`verbose` < `debug` < `info` < `warn` < `error`). |
 | `ISC_LOG_TAG` | `$ISC_REPO_NAME`, else `framework` | Context tag added to each line. |
 | `ISC_MENU_DEBUG` | unset | Set to `1` to unlock debug-only aggregate-menu actions such as `[l] log state`. |
+
+Related framework variables used across loader, runtime, menu, and helpers:
+
+| Variable | Purpose |
+| --- | --- |
+| `ISC_COMPONENT_LIB_DIR` / `ISC_FUNCTIONS_DIR` / `ISC_FUNCTIONS_REPO` / `ISC_FUNCTIONS_REF` / `ISC_FUNCTIONS_RAW` / `ISC_FUNCTIONS_REFRESH` | Explicit framework checkout/pin overrides for development and the old setup chain; downloads are verified against the pinned `source_revision` and sha256 manifest. |
+| `ISC_INSTALL_DIR` | Deployment target for framework modules (default `${XDG_CACHE_HOME:-$HOME/.cache}/installation_scripts/components`). |
+| `ISC_RECEIPT_DIR` | Install-receipt root (default `${XDG_STATE_HOME:-~/.local/state}/isc/receipts/`; one subdirectory per repository). |
+| `ISC_MONITOR_LIST` | Override monitor detection for headless runs and tests. |
+| `ISC_REPO_URL_ALLOWLIST` | Restricts which repository URLs `ensure_linked_repository` may clone; `--auth` / `INSTALLER_AUTH=1` gates authenticated actions. |
+| `ISC_HOTKEY_INTERACTIVE` / `ISC_HOTKEY_CONFLICTS_FN` | Enable press-to-capture hotkey prompts and supply the conflict-check callback. |
 
 Log files are runtime artifacts and are git-ignored via `.log/`. Logging is
 best-effort: a read-only filesystem or missing `date` never aborts an installer.
