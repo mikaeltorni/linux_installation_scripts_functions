@@ -47,6 +47,11 @@ setup chain. Standalone owners can ship the generated MIT-licensed library
 subset in `.installer-support/` for offline discovery. Maintainers can also
 override the framework checkout during development.
 
+## Requirements
+
+- **Tested on:** Ubuntu 24.04.5 LTS (x86_64). as part of the Mt_stack installer stack.
+- Linux with bash, git, and curl — the loader downloads files over HTTPS and verifies each one against a pinned SHA-256 manifest before sourcing it; no root needed for user-level modules
+
 ## Repository dependencies
 
 This repository **is** the shared installer component framework, so it depends
