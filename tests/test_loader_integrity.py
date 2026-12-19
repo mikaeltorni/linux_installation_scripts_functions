@@ -28,6 +28,9 @@ from logging_utils import get_logger, log_call
 MANIFEST = REPO / ".installer-support" / "manifest.json"
 
 # Framework files the loader downloads into its cache on the fallback path.
+# component_menu.sh / component_runtime.sh are facades that source their
+# component_menu_*.sh / component_runtime_*.sh sibling modules from the same
+# directory, so the loader downloads the whole module set.
 FRAMEWORK_FILES = (
     "component_logging.sh",
     "installer_helpers.sh",
@@ -37,8 +40,31 @@ FRAMEWORK_FILES = (
     "installation_config.py",
     "installation_config.sh",
     "component_menu.sh",
+    "component_menu_aggregate.sh",
+    "component_menu_loop.sh",
+    "component_menu_render.sh",
+    "component_menu_state.sh",
+    "component_menu_tty.sh",
     "component_runtime.sh",
+    "component_runtime_bootstrap.sh",
+    "component_runtime_manifest.sh",
+    "component_runtime_menu.sh",
+    "component_runtime_operations.sh",
+    "component_runtime_receipts.sh",
+    "component_runtime_state.sh",
 )
+
+
+def _menu_module_files():
+    """List the menu engine's module files (facade + siblings) in the repo.
+
+    Parameters: none.
+    Returns: the sorted list of component_menu*.sh file names in the repo root.
+    """
+    print("parameters=none")
+    result = sorted(path.name for path in REPO.glob("component_menu*.sh"))
+    print(result)
+    return result
 
 
 def _pinned_ref():
@@ -140,18 +166,20 @@ def _loader_only_dir(tmp, with_manifest=False):
 
 
 def _runtime_only_dir(tmp, with_manifest=True):
-    """Copy only component_runtime.sh into a temp dir to force its menu download.
+    """Copy the runtime module set into a temp dir to force its menu download.
+
+    component_runtime.sh is a facade that sources its component_runtime_*.sh
+    sibling modules from the same directory, so the whole set is copied.
 
     Parameters: tmp - temp root Path; with_manifest - write a manifest next to
-        the runtime carrying the real component_menu.sh hash.
+        the runtime carrying the real component_menu module hashes.
     Returns: the runtime directory Path.
     """
     print(f"tmp={tmp} with_manifest={with_manifest}")
     runtime_dir = tmp / "runtime-only"
     runtime_dir.mkdir()
-    (runtime_dir / "component_runtime.sh").write_bytes(
-        (REPO / "component_runtime.sh").read_bytes()
-    )
+    for path in sorted(REPO.glob("component_runtime*.sh")):
+        (runtime_dir / path.name).write_bytes(path.read_bytes())
     if with_manifest:
         support = runtime_dir / ".installer-support"
         support.mkdir()
@@ -159,9 +187,8 @@ def _runtime_only_dir(tmp, with_manifest=True):
             "schema": 1,
             "source_revision": _pinned_ref(),
             "files": {
-                "component_menu.sh": hashlib.sha256(
-                    (REPO / "component_menu.sh").read_bytes()
-                ).hexdigest()
+                name: hashlib.sha256((REPO / name).read_bytes()).hexdigest()
+                for name in _menu_module_files()
             },
         }
         (support / "manifest.json").write_text(
@@ -396,7 +423,8 @@ def test_menu_download_with_correct_hash_loads():
         tmp = Path(directory)
         raw = tmp / "raw"
         raw.mkdir()
-        (raw / "component_menu.sh").write_bytes((REPO / "component_menu.sh").read_bytes())
+        for name in _menu_module_files():
+            (raw / name).write_bytes((REPO / name).read_bytes())
         runtime_dir = _runtime_only_dir(tmp, with_manifest=True)
         script = (
             f'source "{runtime_dir}/component_runtime.sh"\n'
@@ -421,7 +449,8 @@ def test_menu_download_hash_mismatch_aborts():
         tmp = Path(directory)
         raw = tmp / "raw"
         raw.mkdir()
-        (raw / "component_menu.sh").write_bytes((REPO / "component_menu.sh").read_bytes())
+        for name in _menu_module_files():
+            (raw / name).write_bytes((REPO / name).read_bytes())
         with (raw / "component_menu.sh").open("ab") as handle:
             handle.write(b"\n# tampered menu\n")
         runtime_dir = _runtime_only_dir(tmp, with_manifest=True)
@@ -449,7 +478,8 @@ def test_menu_download_missing_manifest_aborts():
         tmp = Path(directory)
         raw = tmp / "raw"
         raw.mkdir()
-        (raw / "component_menu.sh").write_bytes((REPO / "component_menu.sh").read_bytes())
+        for name in _menu_module_files():
+            (raw / name).write_bytes((REPO / name).read_bytes())
         # No manifest next to the runtime and none beside the remote file.
         runtime_dir = _runtime_only_dir(tmp, with_manifest=False)
         script = (

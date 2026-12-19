@@ -179,41 +179,16 @@ ISC_FUNCTIONS_REPO="${ISC_FUNCTIONS_REPO:-linux_installation_scripts_functions}"
 ISC_FUNCTIONS_REF="${ISC_FUNCTIONS_REF:-$ISC_FUNCTIONS_PINNED_REF}"
 ISC_FUNCTIONS_RAW="${ISC_FUNCTIONS_RAW:-https://raw.githubusercontent.com/mikaeltorni/${ISC_FUNCTIONS_REPO}/${ISC_FUNCTIONS_REF}}"
 
-# isc_component_lib_dir - echo a directory that contains both component_menu.sh
-# and component_runtime.sh, downloading them into a cache directory when no
-# local checkout is available.
-#
-# Parameters: none. Returns: directory on success; nonzero on failure.
-isc_component_lib_dir() {
-  printf 'parameters=none\n' >&2
-  local d cache f
-  for d in \
-      "${ISC_COMPONENT_LIB_DIR:-}" \
-      "${ISC_FUNCTIONS_DIR:-}" \
-      "${ISC_LOADER_DIR:-}" \
-      "${SCRIPT_DIR:-}/../${ISC_FUNCTIONS_REPO}" \
-      "${HOME}/projects/${ISC_FUNCTIONS_REPO}"; do
-    [[ -n "$d" && -f "$d/component_runtime.sh" && -f "$d/component_menu.sh" ]] || continue
-    isc_log_debug "resolved component library from local checkout: $d"
-    ( cd "$d" && pwd )
-    printf '0\n' >&2
-    return 0
-  done
-
-  cache="${XDG_CACHE_HOME:-$HOME/.cache}/installation_scripts/components"
-  mkdir -p "$cache" 2>/dev/null || { isc_log_error "cannot create cache dir: $cache"; printf '1\n' >&2; return 1; }
-  # Logging, installer helpers, and repeatable_fields.py are downloaded opportunistically
-  # (they are not part of the existence gate above) so older checkouts without
-  # them still resolve.
-  local framework_files=(
-    component_logging.sh installer_helpers.sh safe_system_action.sh
-    tmux_background_output.py repeatable_fields.py installation_config.py
-    installation_config.sh component_menu.sh component_runtime.sh
-  )
-  # Integrity manifest: prefer the vendored copy next to this loader (the trust
-  # anchor); otherwise the manifest at the framework root (the cache) is
-  # downloaded from the selected ref first. No manifest at all means no load.
-  local verify_manifest="" downloaded_manifest=0 manifest_rev
+# _isc_resolve_verify_manifest - locate the integrity manifest used to verify
+#   downloads: the vendored copy next to this loader (the trust anchor) when
+#   present, otherwise the manifest at the framework root (the cache),
+#   downloading it from the selected ref first. When the manifest itself was
+#   fetched and the ref is a full commit SHA, the manifest must record the same
+#   revision (fail closed).
+#   Parameters: $1 - cache directory used for the framework download fallback.
+#   Returns: 0 and prints the manifest path; 1 when no usable manifest exists.
+_isc_resolve_verify_manifest() {
+  local cache="$1" verify_manifest="" downloaded_manifest=0 manifest_rev
   if _isc_find_manifest "${ISC_LOADER_DIR:-}" >/dev/null 2>&1; then
     verify_manifest="$(_isc_find_manifest "${ISC_LOADER_DIR:-}")"
     isc_log_debug "verifying downloads against vendored manifest: $verify_manifest"
@@ -246,9 +221,76 @@ isc_component_lib_dir() {
       return 1
     fi
   fi
+  printf '%s\n' "$verify_manifest"
+}
+
+# isc_component_lib_dir - echo a directory that contains both component_menu.sh
+# and component_runtime.sh, downloading them into a cache directory when no
+# local checkout is available.
+#
+# Parameters: none. Returns: directory on success; nonzero on failure.
+isc_component_lib_dir() {
+  printf 'parameters=none\n' >&2
+  local d cache f
+  for d in \
+      "${ISC_COMPONENT_LIB_DIR:-}" \
+      "${ISC_FUNCTIONS_DIR:-}" \
+      "${ISC_LOADER_DIR:-}" \
+      "${SCRIPT_DIR:-}/../${ISC_FUNCTIONS_REPO}" \
+      "${HOME}/projects/${ISC_FUNCTIONS_REPO}"; do
+    [[ -n "$d" && -f "$d/component_runtime.sh" && -f "$d/component_menu.sh" ]] || continue
+    isc_log_debug "resolved component library from local checkout: $d"
+    ( cd "$d" && pwd )
+    printf '0\n' >&2
+    return 0
+  done
+
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}/installation_scripts/components"
+  mkdir -p "$cache" 2>/dev/null || { isc_log_error "cannot create cache dir: $cache"; printf '1\n' >&2; return 1; }
+  # Logging, installer helpers, and repeatable_fields.py are downloaded opportunistically
+  # (they are not part of the existence gate above) so older checkouts without
+  # them still resolve. The component_menu.sh / component_runtime.sh entry files
+  # are thin facades that source their component_menu_*.sh / component_runtime_*.sh
+  # sibling modules from the same directory, so the whole module set is downloaded.
+  local framework_files=(
+    component_logging.sh installer_helpers.sh safe_system_action.sh
+    tmux_background_output.py repeatable_fields.py installation_config.py
+    installation_config.sh component_menu.sh component_menu_aggregate.sh
+    component_menu_loop.sh component_menu_render.sh component_menu_state.sh
+    component_menu_tty.sh component_runtime.sh component_runtime_bootstrap.sh
+    component_runtime_manifest.sh component_runtime_menu.sh
+    component_runtime_operations.sh component_runtime_receipts.sh
+    component_runtime_state.sh
+  )
+  # Integrity manifest: prefer the vendored copy next to this loader (the trust
+  # anchor); otherwise the manifest at the framework root (the cache) is
+  # downloaded from the selected ref first. No manifest at all means no load.
+  local verify_manifest
+  if ! verify_manifest="$(_isc_resolve_verify_manifest "$cache")"; then
+    printf '1\n' >&2
+    return 1
+  fi
   # Every framework file is verified against the manifest BEFORE any of them can
   # be sourced; any mismatch or missing manifest entry aborts the whole load.
-  for f in "${framework_files[@]}"; do
+  if ! _isc_fetch_verified_framework_files "$cache" "$verify_manifest" "${framework_files[@]}"; then
+    printf '1\n' >&2
+    return 1
+  fi
+  isc_log_debug "resolved component library from download cache: $cache"
+  printf '%s' "$cache"
+  printf '0\n' >&2
+}
+
+# _isc_fetch_verified_framework_files - download missing framework files into
+#   the cache and sha256-verify each one against the manifest before any of them
+#   can be sourced; any mismatch or missing manifest entry aborts the whole load.
+#   Parameters: $1 - cache directory; $2 - manifest.json path; remaining - file
+#   keys to fetch and verify.
+#   Returns: 0 when every file is present and verified; 1 on any failure.
+_isc_fetch_verified_framework_files() {
+  local cache="$1" verify_manifest="$2" f
+  shift 2
+  for f in "$@"; do
     if [[ ! -f "$cache/$f" || "${ISC_FUNCTIONS_REFRESH:-0}" == "1" ]]; then
       isc_log_debug "downloading $f from $ISC_FUNCTIONS_RAW"
       if ! _isc_download "$ISC_FUNCTIONS_RAW/$f" "$cache/$f"; then
@@ -265,9 +307,7 @@ isc_component_lib_dir() {
       return 1
     fi
   done
-  isc_log_debug "resolved component library from download cache: $cache"
-  printf '%s' "$cache"
-  printf '0\n' >&2
+  return 0
 }
 
 # isc_activate_components - resolve the framework and source component_runtime.sh

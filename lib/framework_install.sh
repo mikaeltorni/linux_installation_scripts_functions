@@ -83,20 +83,35 @@ isc_install_core() {
 # isc_install_menu - Deploy the interactive selection menu engine plus the
 #   display-monitor layout helper it uses for the [m] per-application monitor
 #   action (the menu sources monitor_layout.sh from the same directory).
+#   component_menu.sh is a facade that sources its component_menu_*.sh sibling
+#   modules from the same directory, so the whole module set is deployed.
 #   Args: none. Returns: 0 when every file deployed; 1 otherwise.
 isc_install_menu() {
   local rc=0
-  isc_deploy_file component_menu.sh || rc=1
+  local menu_module
+  for menu_module in component_menu.sh component_menu_aggregate.sh \
+      component_menu_loop.sh component_menu_render.sh component_menu_state.sh \
+      component_menu_tty.sh; do
+    isc_deploy_file "$menu_module" || rc=1
+  done
   isc_deploy_file monitor_layout.sh || rc=1
   isc_deploy_file monitor_layout.py || rc=1
   return "$rc"
 }
 
 # isc_install_runtime - Deploy the per-repository installer runtime (optional).
-#   Args: none. Returns: isc_deploy_file status.
+#   component_runtime.sh is a facade that sources its component_runtime_*.sh
+#   sibling modules from the same directory, so the whole module set is deployed.
+#   Args: none. Returns: 0 when every file deployed; 1 otherwise.
 isc_install_runtime() {
   local rc=0
-  isc_deploy_file component_runtime.sh      || rc=1
+  local runtime_module
+  for runtime_module in component_runtime.sh component_runtime_bootstrap.sh \
+      component_runtime_manifest.sh component_runtime_menu.sh \
+      component_runtime_operations.sh component_runtime_receipts.sh \
+      component_runtime_state.sh; do
+    isc_deploy_file "$runtime_module" || rc=1
+  done
   isc_deploy_file installation_config.sh    || rc=1
   isc_deploy_file installation_config.py    || rc=1
   return "$rc"
@@ -104,14 +119,21 @@ isc_install_runtime() {
 
 # isc_install_helpers - Deploy the shared install-time helpers plus the shared
 #   interactive hotkey-capture engine (hotkey_capture.sh + hotkey_capture.py),
-#   which isc_load_helpers sources alongside installer_helpers.sh. Deploying them
-#   together keeps configurable hotkeys available even on the download-cache path
-#   (no sibling checkout). Args: none. Returns: 0 when all deployed; 1 otherwise.
+#   which isc_load_helpers sources alongside installer_helpers.sh. hotkey_capture.py
+#   is a facade that imports its hotkey_*.py sibling modules from the same
+#   directory, so the whole module set is deployed. Deploying them together keeps
+#   configurable hotkeys available even on the download-cache path (no sibling
+#   checkout). Args: none. Returns: 0 when all deployed; 1 otherwise.
 isc_install_helpers() {
   local rc=0
+  local hotkey_module
   isc_deploy_file installer_helpers.sh || rc=1
   isc_deploy_file hotkey_capture.sh    || rc=1
-  isc_deploy_file hotkey_capture.py    || rc=1
+  for hotkey_module in hotkey_capture.py hotkey_accelerator.py hotkey_binding.py \
+      hotkey_cli.py hotkey_config.py hotkey_evdev.py hotkey_tty.py \
+      hotkey_vocabulary.py; do
+    isc_deploy_file "$hotkey_module" || rc=1
+  done
   isc_deploy_file monitor_layout.sh    || rc=1
   isc_deploy_file monitor_layout.py    || rc=1
   isc_deploy_file repeatable_fields.py || rc=1

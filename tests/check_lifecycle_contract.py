@@ -13,6 +13,10 @@ with tempfile.TemporaryDirectory(prefix='component lifecycle ') as directory:
     fixture.write_text('''#!/bin/bash
 set -euo pipefail
 SCRIPT_DIR="$FIXTURE_HOME"
+# Standard target-user environment every child installer defines before
+# loading the shared helpers (run_as_target reads these).
+TARGET_USER="$(id -un)"; TARGET_HOME="$HOME"
+RUNTIME_DIR="/run/user/$(id -u)"; USER_BUS="unix:path=$RUNTIME_DIR/bus"; DISPLAY_VAL=":0"
 source "$FIXTURE_ROOT/component_loader.sh"
 isc_load_helpers
 isc_activate_components

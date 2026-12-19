@@ -65,8 +65,9 @@ See the [public MT Stack project guide](https://github.com/mikaeltorni/mt_stack#
 
 | File | Purpose |
 |---|---|
-| `component_menu.sh` | Pure-Bash TUI engine: a two-level selection menu (repository rows with enable/disable, per-repository component submenus, and live `on/total` counts). No external dependencies. |
-| `component_runtime.sh` | The per-repository installer contract: `--list-components`, `--select id,…`, `--default`, `--all`, an interactive submenu, and optional `ISC_CORE` / `ISC_PREFLIGHT` / `ISC_POSTFLIGHT` hooks. |
+| `component_menu.sh` | Pure-Bash TUI engine: a two-level selection menu (repository rows with enable/disable, per-repository component submenus, and live `on/total` counts). No external dependencies. Entry facade: it declares the shared `CM_*` state and sources its `component_menu_*.sh` siblings (`_tty`, `_state`, `_render`, `_loop`, `_aggregate`) from the same directory. |
+| `component_runtime.sh` | The per-repository installer contract: `--list-components`, `--select id,…`, `--default`, `--all`, an interactive submenu, and optional `ISC_CORE` / `ISC_PREFLIGHT` / `ISC_POSTFLIGHT` hooks. Entry facade: it keeps the guard, logging bootstrap, pinned ref and public entry points, and sources its `component_runtime_*.sh` siblings (`_bootstrap`, `_manifest`, `_receipts`, `_operations`, `_state`, `_menu`) from the same directory. |
+| `hotkey_capture.py` | Shared interactive press-to-capture hotkey engine (CLI used by `hotkey_capture.sh`). Entry facade re-exporting the `hotkey_*.py` modules: `_vocabulary`, `_binding`, `_accelerator`, `_config`, `_tty`, `_evdev`, `_cli`. |
 | `monitor_layout.sh` / `monitor-layout` | Shared display-monitor discovery. `monitor-layout list` and `monitor-layout count` print the same rows as the Python helper: `number<TAB>connector<TAB>name<TAB>primary<TAB>x<TAB>y<TAB>width<TAB>height`, numbered like GNOME Settings → Displays. `ISC_MONITOR_LIST` overrides detection for headless runs and tests. |
 | `repeatable_fields.py` / `repeatable-fields` | Shared one-based row mutations for repository-owned configurators that add repeated values and edit boolean/group metadata. `isc_load_helpers` exports the Python module path as `ISC_REPEATABLE_FIELDS_PY`. The `repeatable-fields` command reads a JSON command script on stdin and prints `results` and `items`. |
 
@@ -195,13 +196,20 @@ component in `installer/components.sh`:
 
 | Component id | File | Purpose |
 |---|---|---|
-| `menu` | `component_menu.sh` | Interactive two-level selection menu engine. |
-| `runtime` | `component_runtime.sh` | Per-repository `--list-components`/`--select`/`--default`/`--all` contract. |
-| `installer_helpers` | `installer_helpers.sh` | Shared install-time helpers (`run_as_target`, `apt_install`, …). |
+| `menu` | `component_menu.sh` + `component_menu_*.sh` | Interactive two-level selection menu engine (facade plus its modules). |
+| `runtime` | `component_runtime.sh` + `component_runtime_*.sh` | Per-repository `--list-components`/`--select`/`--default`/`--all` contract (facade plus its modules). |
+| `installer_helpers` | `installer_helpers.sh` + `hotkey_capture.py` + `hotkey_*.py` | Shared install-time helpers (`run_as_target`, `apt_install`, …) and the hotkey-capture engine (facade plus its Python modules). |
 
 Deselecting an optional module only means that file is not deployed locally; a
 consuming installer still fetches it on demand through `component_loader.sh`, so
 nothing breaks — the core always resolves and the rest downloads when needed.
+
+Every entry file (`component_menu.sh`, `component_runtime.sh`, `hotkey_capture.py`)
+is a thin facade that loads its sibling modules from its own directory, so the
+flat layout produced by `scripts/export_support.py` into `.installer-support`
+(and the loader's download cache) works unchanged: every `component_menu_*.sh`,
+`component_runtime_*.sh` and `hotkey_*.py` module is listed in the export and
+in the integrity manifest, and all sibling references are directory-relative.
 
 ## Linked repository authentication
 
