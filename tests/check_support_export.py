@@ -38,6 +38,10 @@ with tempfile.TemporaryDirectory(prefix='installer-support-') as directory:
     script.write_text('''#!/bin/bash
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Standard target-user environment every child installer defines before
+# loading the shared helpers (run_as_target reads these).
+TARGET_USER="$(id -un)"; TARGET_HOME="$HOME"
+RUNTIME_DIR="/run/user/$(id -u)"; USER_BUS="unix:path=$RUNTIME_DIR/bus"; DISPLAY_VAL=":0"
 source "$SCRIPT_DIR/.installer-support/bootstrap.sh"
 isc_load_helpers
 isc_activate_components

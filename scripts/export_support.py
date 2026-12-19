@@ -10,9 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_DIRECTORIES = frozenset(('__pycache__', '.log'))
 FILES = (
     'component_loader.sh', 'component_logging.sh', 'component_menu.sh',
-    'component_runtime.sh', 'installer_helpers.sh', 'safe_system_action.sh',
+    'component_menu_aggregate.sh', 'component_menu_loop.sh',
+    'component_menu_render.sh', 'component_menu_state.sh', 'component_menu_tty.sh',
+    'component_runtime.sh', 'component_runtime_bootstrap.sh',
+    'component_runtime_manifest.sh', 'component_runtime_menu.sh',
+    'component_runtime_operations.sh', 'component_runtime_receipts.sh',
+    'component_runtime_state.sh',
+    'installer_helpers.sh', 'safe_system_action.sh',
     'logging_utils.py', 'tmux_background_output.py', 'hotkey_capture.sh',
-    'hotkey_capture.py', 'monitor_layout.sh', 'monitor_layout.py',
+    'hotkey_accelerator.py', 'hotkey_binding.py', 'hotkey_cli.py',
+    'hotkey_config.py', 'hotkey_evdev.py', 'hotkey_tty.py',
+    'hotkey_vocabulary.py', 'hotkey_capture.py',
+    'monitor_layout.sh', 'monitor_layout.py',
     'repeatable_fields.py', 'installation_config.sh', 'installation_config.py',
     'LICENSE.md',
 )
