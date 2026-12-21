@@ -81,7 +81,9 @@ isc_env_var_notice() {
   local action="${2:-overwrite}"
   local home="${HOME:-${TARGET_HOME:-}}"
   local found=0 rc_file conf value
-  if [[ -n "${!var+x}" ]]; then
+  # "Current environment" means an exported variable, so script-local defaults
+  # assigned by the installer itself do not trigger the notice.
+  if [[ -n "${!var+x}" ]] && case "$(declare -p "$var" 2>/dev/null)" in "declare -x"*) true;; *) false;; esac; then
     printf 'Notice: %s already exists in the current environment (current value: %s) - the installer will %s it\n' \
       "$var" "${!var}" "$action"
     isc_log_info "env var notice: $var exists in current environment (will $action)"
