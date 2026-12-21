@@ -34,14 +34,15 @@ RUNTIME_DIR="/run/user/${TARGET_UID}"
 DISPLAY_VAL="${DISPLAY:-:0}"
 USER_BUS="unix:path=${RUNTIME_DIR}/bus"
 
+# Load the shared install-time helpers (msg/run_as_target/need_cmd and the
+# isc_env_var_notice notification) and logging. These files live right here, so
+# source them directly — no resolution needed.
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/installer_helpers.sh"
+
 # Where to deploy the framework. Default to the loader's offline download cache
 # so installing this repo populates the resolution-step-#5 fallback.
 ISC_INSTALL_DIR="${ISC_INSTALL_DIR:-${XDG_CACHE_HOME:-$TARGET_HOME/.cache}/installation_scripts/components}"
-
-# Load the shared install-time helpers (msg/run_as_target/need_cmd) and logging.
-# These files live right here, so source them directly — no resolution needed.
-# shellcheck source=/dev/null
-source "$SCRIPT_DIR/installer_helpers.sh"
 
 # Framework-deployment functions and the optional-module manifest.
 # shellcheck source=/dev/null
@@ -58,6 +59,18 @@ source "$SCRIPT_DIR/installer/components.sh"
 # Parameters: none; consumes the parsed installer plan. Returns: operation exit status.
 main() {
   printf 'parameters=none\n' >&2
+  # Surface pre-existing definitions of the framework's environment knobs before
+  # this installer applies or writes its own values. Runs only on the install
+  # path so read-only queries (--list-components, --export-selection) stay clean.
+  for _isc_env_var in \
+    ISC_INSTALL_DIR ISC_RECEIPT_DIR ISC_LOG_DIR ISC_LOG_NAME ISC_LOG_LEVEL \
+    ISC_LOG_TAG ISC_MENU_DEBUG ISC_MONITOR_LIST ISC_COMPONENT_LIB_DIR \
+    ISC_FUNCTIONS_DIR ISC_FUNCTIONS_REPO ISC_FUNCTIONS_RAW ISC_FUNCTIONS_REF \
+    ISC_FUNCTIONS_REFRESH ISC_CONFIG_NAME ISC_REPO_NAME ISC_REPO_LABEL \
+    ISC_SAFE_SYSTEM_ACTION_BEEP_FILE; do
+    isc_env_var_notice "$_isc_env_var" keep || true
+  done
+  unset _isc_env_var
   isc_plan_install
   if [[ "$ISC_PLAN_ACTION" == cancel ]]; then
     printf '0\n' >&2
