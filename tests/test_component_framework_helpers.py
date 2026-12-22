@@ -4,6 +4,7 @@ test_component_framework.py): run_as_target sudo-free paths, log routing,
 sudo-deferral reporting, and linked-repository auth gating."""
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,39 @@ printf 'file:%s\\n' "$(isc_log_file)"
         assert "[demo]" in text
 
 
+def test_repeated_run_as_target_does_not_fork_for_logging_or_identity():
+    """Repeated target commands must not spawn a helper process per log line.
+
+    Parameters: none
+    Returns: None.
+    """
+    print("parameters=none")
+    with tempfile.TemporaryDirectory() as tmp:
+        logdir = Path(tmp) / ".log"
+        calls = Path(tmp) / "calls"
+        script = f"""
+set -euo pipefail
+export ISC_LOG_DIR="{logdir}"
+source "{REPO}/installer_helpers.sh"
+date() {{ echo date >>"{calls}"; command date "$@"; }}
+mkdir() {{ echo mkdir >>"{calls}"; command mkdir "$@"; }}
+id() {{ echo "id $*" >>"{calls}"; command id "$@"; }}
+_isc_log_severity() {{ echo severity-subshell >>"{calls}"; printf 1; }}
+for _ in 1 2 3 4 5; do run_as_target true; done
+"""
+        result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        seen = calls.read_text().splitlines()
+        lines = (logdir / "installer_components.log").read_text().splitlines()
+        assert len(lines) == 10, lines
+        assert all(re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \[DEBUG  \] \[framework\] run_as_target: ", line)
+                   for line in lines), lines
+        assert seen.count("mkdir") <= 1, seen
+        assert "date" not in seen and "severity-subshell" not in seen, seen
+        assert seen.count("id -un") <= 2, seen
+    print(None)
+
+
 def test_logging_respects_level_threshold():
     """Messages below ISC_LOG_LEVEL should be dropped, higher ones recorded."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -57,7 +91,7 @@ def test_installer_helpers_use_root_optional_run_as_target():
     """The shared run_as_target must avoid unconditional sudo (sudo-free path)."""
     source = (REPO / "installer_helpers.sh").read_text()
     # Same-user branch runs without sudo; only a differing user escalates.
-    assert 'if [ "$(PATH="$command_path" id -un)" = "$TARGET_USER" ]; then' in source
+    assert 'if [ "$_ISC_EFFECTIVE_USER" = "$TARGET_USER" ]; then' in source
     assert "sudo -H -u" in source
     assert 'source "$_isc_helpers_dir/component_logging.sh"' in source
     for fn in (

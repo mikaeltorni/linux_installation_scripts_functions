@@ -342,7 +342,12 @@ run_as_target() {
     esac
   done
 
-  if [ "$(PATH="$command_path" id -un)" = "$TARGET_USER" ]; then
+  # The effective user cannot change within one shell, so look it up only once.
+  if [ -z "${_ISC_EFFECTIVE_USER:-}" ]; then
+    _ISC_EFFECTIVE_USER="$(PATH="$command_path" id -un)"
+  fi
+
+  if [ "$_ISC_EFFECTIVE_USER" = "$TARGET_USER" ]; then
     isc_log_debug "run_as_target: executing directly as $TARGET_USER"
     PATH="$command_path" env \
       HOME="$TARGET_HOME" \
