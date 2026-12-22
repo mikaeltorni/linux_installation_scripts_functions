@@ -17,7 +17,7 @@ bash -n "$ROOT_DIR"/component_logging.sh "$ROOT_DIR"/component_menu.sh \
   "$ROOT_DIR"/component_runtime_manifest.sh "$ROOT_DIR"/component_runtime_menu.sh \
   "$ROOT_DIR"/component_runtime_operations.sh "$ROOT_DIR"/component_runtime_receipts.sh \
   "$ROOT_DIR"/component_runtime_state.sh \
-  "$ROOT_DIR"/component_loader.sh "$ROOT_DIR"/installation_config.sh "$ROOT_DIR"/installer_helpers.sh "$ROOT_DIR"/hotkey_capture.sh "$ROOT_DIR"/monitor_layout.sh
+  "$ROOT_DIR"/component_loader.sh "$ROOT_DIR"/installation_config.sh "$ROOT_DIR"/installer_helpers.sh "$ROOT_DIR"/rust_build_helpers.sh "$ROOT_DIR"/hotkey_capture.sh "$ROOT_DIR"/monitor_layout.sh
 python3 -m py_compile "$ROOT_DIR"/installation_config.py
 bash -n "$ROOT_DIR"/install.sh "$ROOT_DIR"/lib/framework_install.sh "$ROOT_DIR"/installer/components.sh
 python3 -m py_compile "$ROOT_DIR"/hotkey_capture.py "$ROOT_DIR"/hotkey_accelerator.py \
