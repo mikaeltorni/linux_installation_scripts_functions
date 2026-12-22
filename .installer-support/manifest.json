@@ -33,6 +33,7 @@
     "monitor_layout.py": "6432a49430ae0257f4bd1ae8420a9f945235a3092ea6374fdc14f14226a07f1f",
     "monitor_layout.sh": "04f1f8317c07fccf8ccb61fbe56f878a3827aa2a6cca3fea32988d5f48e9d217",
     "repeatable_fields.py": "6b0a0c61a2673aafb5ffd05041b4e2d490f3798cdeffca28155de286d51e65ce",
+    "rust_build_helpers.sh": "fc0dec3878c508c2cdc191f97429685af2f7e03b27b890b1422c116ab2ce73a4",
     "safe_system_action.sh": "e68ea5748c1389944c6d55b7a4013fd8e04e3f40d6c8458483bd6a2205850756",
     "tmux_background_output.py": "b9b29f8340effaf96bf21cf1928b5229ab111b6ca11d2ff4a6f86f42b5682669"
   },
