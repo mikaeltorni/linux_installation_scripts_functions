@@ -31,6 +31,7 @@ It is a library for installers. It is not a package manager, and it does not ins
 - Linux with `bash`, `python3` and `git`.
 - `curl` or `wget` when framework files must be downloaded.
 - No root access for the framework's own modules.
+- Cargo (Rust) is optional. With it, `--default` also builds small helper commands into `~/.local/bin/`.
 
 This repository depends on no other setup repository.
 
@@ -66,7 +67,7 @@ The default location is `${XDG_CACHE_HOME:-$HOME/.cache}/installation_scripts/co
 - **Choose modules:** `bash install.sh --select menu,runtime`, or run `bash install.sh` for the menu.
 - **Verify:** `bash install.sh --detect` prints `installed` or `absent` for each module.
 - **Update:** run `git pull`, then `bash install.sh --default` again.
-- **Uninstall:** `bash install.sh --uninstall menu,runtime,installer_helpers` only clears the install receipts. To remove the files as well, delete the install directory shown above. Installers that need them will download them again.
+- **Uninstall:** `bash install.sh --uninstall menu,runtime,installer_helpers` only clears the install receipts. To remove the files as well, delete the install directory shown above. Installers that need them will download them again. If Cargo was available, also delete `repeatable-fields`, `installation-config`, `monitor-layout`, `tmux-background-output` and `hotkey-capture` from `~/.local/bin/`.
 
 You can also install it through [MT Stack](https://github.com/mikaeltorni/mt_stack), which offers this repository alongside the other setup projects.
 
@@ -107,7 +108,7 @@ Your installer now accepts these options:
 | `--default`, `--all`, `--select a,b` | Install the defaults, everything, or the named components |
 | `--reconfigure a,b`, `--uninstall a,b` | Apply again or remove the named components |
 | `--list-components`, `--detect` | Show components or their install state |
-| `--config NAME`, `--export-selection` | Load a saved selection or print it as JSON |
+| `--config NAME.json`, `--export-selection` | Load a saved selection or print it as JSON |
 | `--list-configurable-components`, `--list-select-configure-components`, `--list-component-config-values`, `--configure-component ID` | List or open component settings |
 | `--auth` | Allow authenticated Git access for linked repositories |
 | `--help` | Show the usage text |
@@ -125,7 +126,7 @@ Every variable is optional.
 | `ISC_FUNCTIONS_REF` | pinned commit SHA | Commit used for downloads |
 | `ISC_FUNCTIONS_REFRESH` | `0` | `1` downloads cached files again |
 | `ISC_RECEIPT_DIR` | `${XDG_STATE_HOME:-~/.local/state}/isc/receipts/<repo>` | Where install receipts are stored |
-| `ISC_CONFIG_NAME` | `default.json` | Saved selection to load |
+| `ISC_CONFIG_NAME` | `default.json` | File name of the saved selection to load from `installation_configs/`, including `.json` |
 | `ISC_LOG_DIR` | `.log/` beside the running installer | Log directory |
 | `ISC_LOG_LEVEL` | `debug` | Lowest level logged: `verbose`, `debug`, `info`, `warn` or `error` |
 | `INSTALLER_AUTH` | `0` | `1` allows cloning missing linked repositories |

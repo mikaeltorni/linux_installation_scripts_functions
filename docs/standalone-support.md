@@ -25,7 +25,7 @@ The shared `component_main` entrypoint accepts raw arguments once and routes
 converted modes/config/auth and ready ID arrays to operations. Its interface is
 `--help`/`-h`, `--list-components`, `--default`, `--all`, `--select IDs`,
 `--reconfigure IDs`, `--uninstall IDs`, `--detect`, `--export-selection`,
-`--config NAME`, `--auth`, `--list-configurable-components`,
+`--config NAME.json`, `--auth`, `--list-configurable-components`,
 `--list-select-configure-components`, `--list-component-config-values` and
 `--configure-component ID`. Value flags also accept `--option=value`.
 No arguments open the common menu on a terminal or apply the active config
