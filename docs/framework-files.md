@@ -20,7 +20,7 @@ printf '%s' '{"commands":[["add",{"source":"first"}],["set",1,"env","USE_FIRST"]
 
 `installation-config` reads and writes the shared installation JSON. Its commands are `export --state-file PATH [--output PATH]`, `apply --config PATH --state-file PATH`, `diff --baseline PATH --current PATH`, and `roundtrip --state-file PATH`. `export` prints sorted JSON. `apply` writes the tab-separated state file. `diff` prints one change per line. `roundtrip` exits 0 when export and apply reproduce the same document. `is-empty`, `scope`, `repo-enabled`, and `component-ids` answer the installer's selection questions.
 
-The installation JSON document (`installation_configs/*.json`, `schema_version: 1`) has a top-level `repo` name and a `components` object; each component entry carries `on`, `favorite`, `startup`, `sticky`, `uninstall`, `workspace`, and `config_value` flags. `--config NAME` loads `installation_configs/NAME.json` (or a direct path); `default.json` and `empty.json` ship as the named baselines.
+The installation JSON document (`installation_configs/*.json`, `schema_version: 1`) has a top-level `repo` name and a `components` object; each component entry carries `on`, `favorite`, `startup`, `sticky`, `uninstall`, `workspace`, and `config_value` flags. `--config NAME` loads `installation_configs/NAME` (give the full file name, such as `empty.json`; folders in the name are ignored); `default.json` and `empty.json` ship as the named baselines.
 
 `hotkey-capture` converts and stores accelerator fields. Its commands are `accel`, `display`, `modifier`, `add-modifier`, `config-get`, and `config-set`. `hotkey-capture accel super+shift+s` prints `<Super><Shift>s`. Interactive press-to-capture remains the Python engine.
 
