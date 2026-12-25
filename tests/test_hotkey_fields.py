@@ -108,3 +108,8 @@ isc_modifier_field_status {str(config)!r} WORKSPACE_MOVE_MODIFIER Shift
     assert proc.returncode == 0, proc.stderr.decode()
     assert proc.stdout.strip().endswith(b"Ctrl")
     assert "WORKSPACE_MOVE_MODIFIER=Control" in config.read_text(encoding="utf-8")
+
+if __name__ == "__main__":
+    import pytest
+
+    raise SystemExit(pytest.main([__file__, "-q"]))
