@@ -17,7 +17,7 @@ FILES = (
     'component_runtime_operations.sh', 'component_runtime_receipts.sh',
     'component_runtime_state.sh',
     'installer_helpers.sh', 'safe_system_action.sh', 'rust_build_helpers.sh',
-    'logging_utils.py', 'tmux_background_output.py', 'hotkey_capture.sh',
+    'logging_utils.py', 'tmux_background_output.py', 'hotkey_capture.sh', 'hotkey_text.sh',
     'hotkey_accelerator.py', 'hotkey_binding.py', 'hotkey_cli.py',
     'hotkey_config.py', 'hotkey_evdev.py', 'hotkey_tty.py',
     'hotkey_vocabulary.py', 'hotkey_capture.py',

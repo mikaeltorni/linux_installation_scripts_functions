@@ -129,6 +129,7 @@ isc_install_helpers() {
   local hotkey_module
   isc_deploy_file installer_helpers.sh || rc=1
   isc_deploy_file hotkey_capture.sh    || rc=1
+  isc_deploy_file hotkey_text.sh    || rc=1
   for hotkey_module in hotkey_capture.py hotkey_accelerator.py hotkey_binding.py \
       hotkey_cli.py hotkey_config.py hotkey_evdev.py hotkey_tty.py \
       hotkey_vocabulary.py; do
