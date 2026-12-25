@@ -34,13 +34,14 @@ pub fn normalize_accelerator(text: &str) -> Result<(Vec<&'static str>, String), 
     }
     let mut modifiers = Vec::new();
     let key = if value.contains('<') {
-        for token in gtk_modifiers(value) {
+        let (names, key) = split_gtk(value);
+        for token in names {
             let canonical = alias(token).ok_or_else(|| format!("unknown modifier {} in accelerator {}", py_repr(token), py_repr(text)))?;
             if !modifiers.contains(&canonical) {
                 modifiers.push(canonical);
             }
         }
-        gtk_key(value)
+        key
     } else {
         let parts: Vec<&str> = value.split('+').map(str::trim).filter(|part| !part.is_empty()).collect();
         if parts.is_empty() {
@@ -166,32 +167,28 @@ fn prefix(modifiers: &[&str]) -> String {
     ORDER.iter().filter(|name| modifiers.contains(name)).map(|name| format!("<{name}>")).collect()
 }
 
-fn gtk_modifiers(value: &str) -> Vec<&str> {
-    let mut tokens = Vec::new();
+/// Split a GTK accelerator into its `<Name>` tokens and the remaining key text.
+/// An empty `<>` is key text, not a modifier.
+/// Parameters: value - trimmed accelerator.
+/// Returns: the modifier names and the key.
+fn split_gtk(value: &str) -> (Vec<&str>, String) {
+    let mut names = Vec::new();
+    let mut key = String::new();
     let mut rest = value;
     while let Some(start) = rest.find('<') {
         let after = &rest[start + 1..];
         let Some(end) = after.find('>') else { break };
-        tokens.push(&after[..end]);
+        if end == 0 {
+            key.push_str(&rest[..start + 1]);
+            rest = after;
+            continue;
+        }
+        key.push_str(&rest[..start]);
+        names.push(&after[..end]);
         rest = &after[end + 1..];
     }
-    tokens
-}
-
-fn gtk_key(value: &str) -> String {
-    let mut out = String::new();
-    let mut rest = value;
-    while let Some(start) = rest.find('<') {
-        out.push_str(&rest[..start]);
-        let after = &rest[start + 1..];
-        let Some(end) = after.find('>') else {
-            out.push_str(rest);
-            return out;
-        };
-        rest = &after[end + 1..];
-    }
-    out.push_str(rest);
-    out
+    key.push_str(rest);
+    (names, key)
 }
 
 fn partition(line: &str) -> (&str, bool, &str) {
