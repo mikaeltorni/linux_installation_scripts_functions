@@ -26,3 +26,9 @@ def test_repeatable_rows_use_one_based_indices_and_ignore_missing_rows():
     assert state.set_value(2, "source", "missing") is False
     assert state.toggle(0, "startup") is False
     assert state.items == [{"source": "first"}]
+
+
+if __name__ == "__main__":
+    import pytest
+
+    raise SystemExit(pytest.main([__file__, "-q"]))

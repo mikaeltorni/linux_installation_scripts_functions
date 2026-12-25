@@ -37,6 +37,8 @@ fn accel_display_and_modifier_match_python_twice() {
     let (mod_bad, _, mod_err) = run(&["modifier", "super+shift"]);
     assert_eq!(mod_bad, 2);
     assert!(mod_err.contains("enter exactly one modifier"), "{mod_err}");
+    assert_eq!(run(&["display", "<>x"]), (0, "<>x\n".into(), String::new()));
+    assert_eq!(run(&["display", "<Super><>x"]).1, "Super+<>x\n");
     assert_eq!(run(&["add-modifier", "<Super>w", "Shift"]).1, "<Super><Shift>w\n");
     let (dup, _, dup_err) = run(&["add-modifier", "<Super>w", "Super"]);
     assert_eq!(dup, 2);

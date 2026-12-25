@@ -77,3 +77,9 @@ def test_plain_component_toggles_without_configurator():
     state = drive_submenu(["SPACE", "ENTER"], on_select=False)
     assert state["calls"] == "0"
     assert state["on"] == "1"
+
+
+if __name__ == "__main__":
+    import pytest
+
+    raise SystemExit(pytest.main([__file__, "-q"]))
