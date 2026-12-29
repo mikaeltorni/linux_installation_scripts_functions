@@ -2,8 +2,8 @@
 """Integrity tests for the pinned, hash-verified framework download fallback.
 
 component_loader.sh and component_runtime.sh must pin the framework to the full
-commit SHA recorded as source_revision in .installer-support/manifest.json, and
-verify every downloaded framework file against that manifest's sha256 entries
+reviewed immutable commit SHA for network downloads, and
+verify every downloaded framework file against the trusted manifest's sha256 entries
 before anything is sourced. These tests drive both download paths through
 isolated Bash subprocesses with fixture "raw" directories served over file://
 URLs: correct hashes load, while a hash mismatch, a missing manifest, a missing
@@ -68,14 +68,13 @@ def _menu_module_files():
 
 
 def _pinned_ref():
-    """Read the pinned full commit SHA from the repo-local manifest.
+    """Return the reviewed upstream download pin.
 
     Parameters: none.
-    Returns: the source_revision string recorded in .installer-support/manifest.json.
+    Returns: the expected immutable Git revision.
     """
     print("parameters=none")
-    document = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    result = document["source_revision"]
+    result = "33d7d1306ec15a46ac11523c540008efc132af08"
     print(result)
     return result
 
@@ -198,8 +197,8 @@ def _runtime_only_dir(tmp, with_manifest=True):
     return runtime_dir
 
 
-def test_default_ref_is_the_manifest_pinned_commit_sha():
-    """The loader default ref must be the manifest's full commit SHA, not master.
+def test_default_ref_is_the_reviewed_commit_sha():
+    """The loader default ref must be the reviewed full commit SHA, not master.
 
     Parameters: none.
     Returns: None.
@@ -247,15 +246,19 @@ def test_repo_manifest_hashes_match_framework_files():
     """
     print("parameters=none")
     document = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    assert re.fullmatch(r"[0-9a-f]{40}", document["source_revision"]), document["source_revision"]
+    content = b"".join(
+        name.encode() + b"\0" + (MANIFEST.parent / name).read_bytes()
+        for name in sorted(document["files"])
+    )
+    assert document["source_revision"] == "sha256:" + hashlib.sha256(content).hexdigest()
     for name in ("component_loader.sh", *FRAMEWORK_FILES):
         assert name in document["files"], f"missing manifest entry: {name}"
         digest = hashlib.sha256((REPO / name).read_bytes()).hexdigest()
         assert document["files"][name] == digest, f"stale manifest hash: {name}"
     loader_source = (REPO / "component_loader.sh").read_text(encoding="utf-8")
     runtime_source = (REPO / "component_runtime.sh").read_text(encoding="utf-8")
-    assert document["source_revision"] in loader_source, "loader pin must equal manifest source_revision"
-    assert document["source_revision"] in runtime_source, "runtime pin must equal manifest source_revision"
+    assert _pinned_ref() in loader_source, "loader must preserve the reviewed download pin"
+    assert _pinned_ref() in runtime_source, "runtime must preserve the reviewed download pin"
     print(None)
 
 
@@ -320,6 +323,7 @@ def test_download_hash_mismatch_aborts_whole_load():
         result = _run_bash(script, env)
         assert "ABORTED" in result.stdout, result.stdout
         assert "runtime:absent" in result.stdout, result.stdout
+        assert not (tmp / "cache" / "installation_scripts" / "components" / "component_menu.sh").exists()
         assert "sha256 verification failed for component_menu.sh" in result.stderr, result.stderr
     print(None)
 

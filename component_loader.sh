@@ -302,6 +302,7 @@ _isc_fetch_verified_framework_files() {
       fi
     fi
     if ! _isc_verify_file_sha256 "$verify_manifest" "$cache/$f" "$f"; then
+      rm -f -- "$cache/$f" || isc_log_warn "cannot discard rejected cache entry: $f"
       isc_log_error "integrity check failed for $f — aborting framework load"
       echo "ERROR: sha256 verification failed for $f against $verify_manifest; no framework file was sourced." >&2
       [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '1\n' >&2
