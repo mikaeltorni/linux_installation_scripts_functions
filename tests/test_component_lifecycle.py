@@ -212,6 +212,24 @@ def test_reconfigure_reruns_install(tmp_path):
     assert (tmp_path / "log").read_text().strip() == "install:a"
 
 
+def test_reconfigure_requires_live_detection_even_with_receipt(tmp_path):
+    """Check all requested components before reapplying any of them.
+    Parameters: tmp_path - isolated installer and receipt directory.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path}")
+    rd = tmp_path / "receipts"
+    assert run(rd, ["--select", "alpha,gamma"])[0] == 0
+    log = tmp_path / "log"
+    log.write_text("")
+    assert run(rd, ["--reconfigure", "alpha,gamma"])[0] == 2
+    assert log.read_text() == ""
+    (tmp_path / "gamma_present").touch()
+    assert run(rd, ["--reconfigure", "alpha,gamma"])[0] == 0
+    assert log.read_text().splitlines() == ["install:a", "install:c"]
+    print(None)
+
+
 if __name__ == "__main__":
     tests = [v for n, v in sorted(globals().items()) if n.startswith("test_") and callable(v)]
     failures = 0

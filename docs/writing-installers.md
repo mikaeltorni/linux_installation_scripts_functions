@@ -115,6 +115,10 @@ bash install.sh --configure-component a         # open a nested field/details sc
 bash install.sh --detect         # print: id<TAB>installed|absent
 ```
 
+`--reconfigure` requires at least one ID. If any requested component is absent
+or its detector fails, the installer stops before applying the core or any
+component. Use `--select` for a first install or `--select ""` for the core alone.
+
 In the interactive submenu, already-installed components show a `✓`; `space`
 selects an installed component for **reconfigure** (`~`), `[u]` marks it for
 **uninstall** (`✗`), `[r]` marks every installed component for reconfigure,
