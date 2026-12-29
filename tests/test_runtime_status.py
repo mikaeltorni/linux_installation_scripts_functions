@@ -52,3 +52,26 @@ def test_receipt_failure_status(tmp_path, action, component, expected):
     assert blocked.is_dir()
     assert peer.is_file() == (action == "--select")
     print(None)
+
+
+@pytest.mark.parametrize("required", ["", "beta"])
+def test_configure_fields_are_not_requirements(tmp_path, required):
+    """Select a configurable component with and without a real dependency.
+    Parameters: tmp_path - isolated installer root; required - prerequisite ID or empty.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path} required={required}")
+    receipts = tmp_path / "receipts"
+    if required:
+        (receipts / "demo").mkdir(parents=True)
+        (receipts / "demo" / required).touch()
+    script = harness(receipts).replace(
+        "comp_a||un_a", f"comp_a||un_a|Tools|{required}|configure_a|status_a|select_configure"
+    )
+    result = subprocess.run(
+        ["bash", "-c", script, "bash", "--select", "alpha"], cwd=tmp_path,
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 0, result
+    assert (tmp_path / "log").read_text() == "install:a\n"
+    print(None)
