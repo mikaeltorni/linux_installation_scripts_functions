@@ -288,6 +288,7 @@ isc_component_lib_dir() {
 #   keys to fetch and verify.
 #   Returns: 0 when every file is present and verified; 1 on any failure.
 _isc_fetch_verified_framework_files() {
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'cache=%s verify_manifest=%s files=%s\n' "$1" "$2" "${*:3}" >&2
   local cache="$1" verify_manifest="$2" f
   shift 2
   for f in "$@"; do
@@ -307,6 +308,7 @@ _isc_fetch_verified_framework_files() {
       return 1
     fi
   done
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '0\n' >&2
   return 0
 }
 
