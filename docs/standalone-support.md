@@ -4,7 +4,8 @@
 
 `python3 scripts/export_support.py --output /path/to/owner/.installer-support`
 creates the explicit MIT library subset used by standalone owner installers.
-`--check` verifies exact packaged files and content; `--help` shows usage.
+The exporter makes `safe_system_action.sh` executable. Use `--check` to verify
+the packaged files, their contents and the helper’s execute permissions.
 The package contains LICENSE.md, bootstrap.sh and a manifest with source
 provenance, a content-addressed source fingerprint and SHA-256 file hashes.
 Regenerate consumers from this owner; do not hand-edit generated copies.
