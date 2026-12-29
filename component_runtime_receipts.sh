@@ -99,6 +99,9 @@ _isc_is_installed() {
     dir="$(_isc_receipt_dir)"
     if [[ -f "$dir/$id" ]]; then rc=0; else rc=1; fi
   fi
+  if (( rc > 1 )); then
+    printf "ERROR: detector for '%s' failed with status %s\n" "$id" "$rc" >&2
+  fi
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2
   return "$rc"
 }
@@ -107,15 +110,20 @@ _isc_is_installed() {
 # Consumed by the master installer to mark install state in the aggregate menu.
 #
 # Parameters: none.
-# Returns: zero after printing one tab-separated state line per component.
+# Returns: zero after listing states, or the failing detector status.
 _isc_detect_all() {
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'parameters=none\n' >&2
-  local id
+  local id rc
   while IFS= read -r id; do
     [[ -z "$id" ]] && continue
     if _isc_is_installed "$id"; then
       printf '%s\tinstalled\n' "$id"
     else
+      rc=$?
+      if (( rc > 1 )); then
+        [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2
+        return "$rc"
+      fi
       printf '%s\tabsent\n' "$id"
     fi
   done < <(_isc_all_ids)

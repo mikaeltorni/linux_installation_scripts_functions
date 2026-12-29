@@ -1,0 +1,29 @@
+"""Public component lifecycle error handling in a temporary installer."""
+
+import subprocess
+
+import pytest
+
+from test_component_lifecycle import harness
+
+
+@pytest.mark.parametrize("args", [("--detect",), (), ("--default",), ("--select", "alpha")])
+def test_detector_error_stops_dependent_actions(tmp_path, args):
+    """Keep unknown state out of listings, menu plans and prerequisite decisions.
+    Parameters: tmp_path - isolated installer root; args - public command arguments.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path} args={args}")
+    script = harness(tmp_path / "receipts").replace(
+        '[[ -f "$WORK/gamma_present" ]]', 'echo checked >>"$WORK/checks"; return 7'
+    ).replace("comp_a||un_a", "comp_a||un_a||gamma").replace("beta|Beta|on", "beta|Beta|off")
+    result = subprocess.run(
+        ["bash", "-c", script, "bash", *args], cwd=tmp_path, stdin=subprocess.DEVNULL,
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode != 0, result
+    assert "gamma\tabsent" not in result.stdout
+    assert "gamma" in result.stderr and "7" in result.stderr
+    assert (tmp_path / "checks").read_text() == "checked\n"
+    assert not (tmp_path / "log").exists()
+    print(None)

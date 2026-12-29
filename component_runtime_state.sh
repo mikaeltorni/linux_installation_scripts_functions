@@ -26,10 +26,10 @@ _isc_load_config_module() {
 }
 
 # Populate standalone component state, including headless export fields.
-# Parameters: none. Returns: zero after preparing all shared state arrays.
+# Parameters: none. Returns: zero after preparing state, or the failing detector status.
 _isc_prepare_selection_state() {
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'parameters=none\n' >&2
-  local repo="${ISC_REPO_NAME:-repo}" id def
+  local repo="${ISC_REPO_NAME:-repo}" id def rc
   if ! declare -p CM_REPOS >/dev/null 2>&1; then
     declare -gA CM_REPO_LABEL CM_REPO_ENABLED CM_REPO_AWARE
     declare -gA CM_COMP_IDS CM_COMP_LABEL CM_COMP_SECTION CM_COMP_REQUIRES CM_COMP_ON
@@ -85,6 +85,11 @@ _isc_prepare_selection_state() {
       CM_COMP_INSTALLED[$repo|$id]=1
       CM_COMP_ON[$repo|$id]=0
     else
+      rc=$?
+      if (( rc > 1 )); then
+        [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2
+        return "$rc"
+      fi
       CM_COMP_INSTALLED[$repo|$id]=0
       def="$(_isc_field "$id" 2)"
       [[ "$def" == "on" ]] && CM_COMP_ON[$repo|$id]=1 || CM_COMP_ON[$repo|$id]=0
