@@ -158,7 +158,7 @@ Yes. Ship the generated support package in your repository and source its `.inst
 
 ### How do I check whether a packaged support copy matches this source?
 
-Run `python3 scripts/export_support.py --output /path/to/owner/.installer-support --check`. It compares the files, manifest and license without changing the copy.
+Run `python3 scripts/export_support.py --output /path/to/owner/.installer-support --check`. It verifies the files, manifest, license and execute permissions on `safe_system_action.sh` without changing the copy.
 
 ### Why does the installer say it could not resolve the framework?
 

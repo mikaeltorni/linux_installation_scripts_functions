@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_DIRECTORIES = frozenset(('__pycache__', '.log'))
+EXECUTABLE_HELPER = 'safe_system_action.sh'
 FILES = (
     'component_loader.sh', 'component_logging.sh', 'component_menu.sh',
     'component_menu_aggregate.sh', 'component_menu_loop.sh',
@@ -16,7 +17,7 @@ FILES = (
     'component_runtime_manifest.sh', 'component_runtime_menu.sh',
     'component_runtime_operations.sh', 'component_runtime_receipts.sh',
     'component_runtime_state.sh',
-    'installer_helpers.sh', 'safe_system_action.sh', 'rust_build_helpers.sh',
+    'installer_helpers.sh', EXECUTABLE_HELPER, 'rust_build_helpers.sh',
     'logging_utils.py', 'tmux_background_output.py', 'hotkey_capture.sh', 'hotkey_text.sh',
     'hotkey_accelerator.py', 'hotkey_binding.py', 'hotkey_cli.py',
     'hotkey_config.py', 'hotkey_evdev.py', 'hotkey_tty.py',
@@ -74,6 +75,8 @@ def validate_export(destination, expected):
         path = destination / name
         if path.read_bytes() != content:
             raise ValueError(f'stale or altered support file: {name}')
+    if (destination / EXECUTABLE_HELPER).stat().st_mode & 0o111 != 0o111:
+        raise ValueError(f'missing execute permissions: {EXECUTABLE_HELPER}')
     print(None, file=sys.stderr)
 
 
@@ -118,6 +121,8 @@ def export_support(destination, check):
         validate_owned_paths(destination, owned)
         for name, content in expected.items():
             (destination / name).write_bytes(content)
+        helper = destination / EXECUTABLE_HELPER
+        helper.chmod(helper.stat().st_mode | 0o111)
         for path in destination.iterdir():
             if path.name not in expected and path.name not in RUNTIME_DIRECTORIES:
                 path.unlink()
