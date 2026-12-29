@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from test_component_lifecycle import harness
+from test_component_lifecycle import harness, run
 
 
 @pytest.mark.parametrize("args", [("--detect",), (), ("--default",), ("--select", "alpha")])
@@ -26,4 +26,29 @@ def test_detector_error_stops_dependent_actions(tmp_path, args):
     assert "gamma" in result.stderr and "7" in result.stderr
     assert (tmp_path / "checks").read_text() == "checked\n"
     assert not (tmp_path / "log").exists()
+    print(None)
+
+
+@pytest.mark.parametrize(("action", "component", "expected"), [
+    ("--select", "alpha", 1),
+    ("--select", "gamma", 0),
+    ("--uninstall", "alpha", 1),
+    ("--uninstall", "gamma", 1),
+])
+def test_receipt_failure_status(tmp_path, action, component, expected):
+    """Report required receipt failures while preserving independent operations.
+    Parameters: tmp_path - isolated root; action - CLI mode; component - blocked ID; expected - exit status.
+    Returns: None.
+    """
+    print(f"tmp_path={tmp_path} action={action} component={component} expected={expected}")
+    receipts = tmp_path / "receipts"
+    blocked = receipts / "demo" / component
+    blocked.mkdir(parents=True)
+    peer = blocked.parent / "beta"
+    if action == "--uninstall":
+        peer.touch()
+    status, output = run(receipts, [action, f"{component},beta"])
+    assert status == expected, output
+    assert blocked.is_dir()
+    assert peer.is_file() == (action == "--select")
     print(None)

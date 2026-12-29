@@ -54,9 +54,25 @@ _isc_receipt_command() {
   return "$status"
 }
 
+# Resolve the live detector used in place of receipt-based state.
+# Parameters: $1 - component ID.
+# Returns: zero with a defined detector name, or one for receipt-based detection.
+_isc_live_detector() {
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'id=%s\n' "$1" >&2
+  local detect
+  detect="$(_isc_field "$1" 4)"
+  if [[ -n "$detect" ]] && declare -F "$detect" >/dev/null 2>&1; then
+    printf '%s' "$detect"
+    [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'detect=%s status=0\n' "$detect" >&2
+    return 0
+  fi
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '1\n' >&2
+  return 1
+}
+
 # Record that a successful component is installed.
 # Parameters: $1 - component ID.
-# Returns: zero, with a warning if the receipt could not be written.
+# Returns: one when receipt-based detection cannot be recorded, zero otherwise.
 _isc_mark_installed() {
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'id=%s\n' "$1" >&2
   local id="$1" dir
@@ -65,7 +81,11 @@ _isc_mark_installed() {
     date -u +%Y-%m-%dT%H:%M:%SZ | _isc_receipt_command tee -- "$dir/$id" >/dev/null; then
     isc_log_debug "wrote install receipt for '$id' in $dir"
   else
-    isc_log_warn "could not write receipt in $dir for '$id' (detection degraded)"
+    isc_log_warn "could not write receipt in $dir for '$id'"
+    if ! _isc_live_detector "$id" >/dev/null; then
+      [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '1\n' >&2
+      return 1
+    fi
   fi
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '0\n' >&2
   return 0
@@ -73,7 +93,7 @@ _isc_mark_installed() {
 
 # Remove the receipt after its component is uninstalled.
 # Parameters: $1 - component ID.
-# Returns: zero, with a warning if the receipt could not be removed.
+# Returns: zero after removal, one on failure.
 _isc_clear_receipt() {
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'id=%s\n' "$1" >&2
   local id="$1" dir
@@ -82,6 +102,8 @@ _isc_clear_receipt() {
     isc_log_debug "cleared install receipt for '$id'"
   else
     isc_log_warn "could not remove receipt in $dir for '$id'"
+    [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '1\n' >&2
+    return 1
   fi
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '0\n' >&2
   return 0
@@ -92,8 +114,7 @@ _isc_clear_receipt() {
 _isc_is_installed() {
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'id=%s\n' "$1" >&2
   local id="$1" detect dir rc
-  detect="$(_isc_field "$id" 4)"
-  if [[ -n "$detect" ]] && declare -F "$detect" >/dev/null 2>&1; then
+  if detect="$(_isc_live_detector "$id")"; then
     if "$detect" >&2; then rc=0; else rc=$?; fi
   else
     dir="$(_isc_receipt_dir)"

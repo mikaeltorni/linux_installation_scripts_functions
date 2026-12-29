@@ -100,7 +100,10 @@ one key, while `isc_prompt_modifier_field` accepts exactly one modifier. Both
 persist validated values for standalone and aggregate master installers.
 
 The runtime writes a receipt after each successful install and clears it after a
-successful uninstall, so install state stays accurate across runs.
+successful uninstall. If the receipt is the only way to detect installation,
+a failed write fails the component. With a live detector, a failed write only
+warns. A failed receipt removal always fails the uninstall, including when
+clearing the receipt is the only action.
 
 ### Resulting command-line contract
 

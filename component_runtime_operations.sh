@@ -34,7 +34,7 @@ _isc_uninstall_components() {
     if [[ -z "$un" ]]; then
       isc_log_warn "component '$id' has no uninstall function — clearing receipt only"
       msg "[$ISC_REPO_NAME] '$label' ($id) has no uninstall step — clearing its install record only."
-      _isc_clear_receipt "$id"
+      _isc_clear_receipt "$id" || failed+=("$id")
       continue
     fi
     if ! declare -F "$un" >/dev/null 2>&1; then
@@ -49,9 +49,10 @@ _isc_uninstall_components() {
       isc_log_error "uninstall of '$id' failed (continuing)"
       msg "WARN: uninstall of '$id' failed (continuing)"
       failed+=("$id")
-    else
-      _isc_clear_receipt "$id"
+    elif _isc_clear_receipt "$id"; then
       isc_log_info "component '$id' uninstalled"
+    else
+      failed+=("$id")
     fi
   done
   if (( ran == 0 )); then
@@ -164,10 +165,11 @@ _isc_install_one() {
     isc_log_error "component '$id' failed (continuing)"
     msg "WARN: component '$id' failed (continuing)"
     _failed_ref+=("$id")
-  else
+  elif _isc_mark_installed "$id"; then
     isc_log_info "component '$id' completed"
-    _isc_mark_installed "$id"
     _completed_ref+="$id "
+  else
+    _failed_ref+=("$id")
   fi
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '0\n' >&2
   return 0

@@ -69,6 +69,8 @@ The default location is `${XDG_CACHE_HOME:-$HOME/.cache}/installation_scripts/co
 - **Update:** run `git pull`, then `bash install.sh --default` again.
 - **Uninstall:** `bash install.sh --uninstall menu,runtime,installer_helpers` only clears the install receipts. To remove the files as well, delete the install directory shown above. Installers that need them will download them again. If Cargo was available, also delete `repeatable-fields`, `installation-config`, `monitor-layout`, `tmux-background-output` and `hotkey-capture` from `~/.local/bin/`.
 
+If a required receipt cannot be written or removed, the command fails even if the component action already ran. Check permissions on the receipt directory before retrying.
+
 You can also install it through [MT Stack](https://github.com/mikaeltorni/mt_stack), which offers this repository alongside the other setup projects.
 
 ## Use the framework in your own Bash installer
