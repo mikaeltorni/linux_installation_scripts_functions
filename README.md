@@ -143,7 +143,7 @@ Run `bash install.sh --list-components`. It prints the module IDs, labels and wh
 
 ### How do I get the selected modules as JSON?
 
-Run `bash install.sh --export-selection` from the checkout. It prints the resolved selection and does not install anything.
+Run `bash install.sh --export-selection` from the checkout to print the manifest defaults as JSON. Add `--config NAME.json` to apply a saved selection before printing. Export skips installed-state and configuration status checks. It fails if the configuration module is unavailable.
 
 ### Where does a framework install put its files?
 
