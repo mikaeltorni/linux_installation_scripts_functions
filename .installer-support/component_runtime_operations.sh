@@ -196,7 +196,7 @@ _isc_install_components() {
     return 2
   fi
   for entry in "${ISC_COMPONENTS[@]}"; do
-    IFS='|' read -r id label def fn detect uninstall section requires <<<"$entry"
+    IFS='|' read -r id label def fn detect uninstall section requires _ <<<"$entry"
     [[ "$selected" == *" $id "* ]] || continue
     rc=0
     requirement="$(_isc_unmet_requirement "$requires" "$completed")" || rc=$?
