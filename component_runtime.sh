@@ -21,7 +21,7 @@
 # fields are optional:
 #
 #   detect_fn    - returns 0 when the component is already installed on this
-#                  machine, non-zero otherwise. When omitted, the runtime falls
+#                  machine, 1 when absent and greater than 1 on error. When omitted, it falls
 #                  back to an install receipt (a marker file written
 #                  automatically after the component's install function
 #                  succeeds), so detection works for every component with no
@@ -379,7 +379,7 @@ _isc_plan_selection() {
       ISC_PLAN_APPLY_IDS=("${_ISC_DERIVED_IDS[@]}")
       ;;
     "")
-      _isc_prepare_selection_state
+      _isc_prepare_selection_state || { rc=$?; [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2; return "$rc"; }
       if _isc_load_config_module; then isc_bootstrap_selection config_active; fi
       if [[ -t 0 && -t 1 ]]; then
         if _isc_load_menu; then

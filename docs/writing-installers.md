@@ -72,6 +72,9 @@ be installed. Keep `ISC_PREFLIGHT` for per-run environment setup (session bus,
 device selection) and `ISC_POSTFLIGHT` for end-of-run summaries.
 
 * `detect_fn` returns 0 when the component is already installed on this machine.
+  Return 1 for absence. A higher status stops detection and menu preparation,
+  and fails any dependent installation that relies on the check. Check for an
+  optional file before searching it with `grep` so a missing file means absence.
   When omitted, detection falls back to an **install receipt** — a marker file
   the runtime writes automatically after the install function succeeds (under
   `${XDG_STATE_HOME:-~/.local/state}/isc/receipts/<repo>/<id>`), so detection
@@ -97,7 +100,10 @@ one key, while `isc_prompt_modifier_field` accepts exactly one modifier. Both
 persist validated values for standalone and aggregate master installers.
 
 The runtime writes a receipt after each successful install and clears it after a
-successful uninstall, so install state stays accurate across runs.
+successful uninstall. If the receipt is the only way to detect installation,
+a failed write fails the component. With a live detector, a failed write only
+warns. A failed receipt removal always fails the uninstall, including when
+clearing the receipt is the only action.
 
 ### Resulting command-line contract
 
