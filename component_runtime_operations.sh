@@ -138,7 +138,7 @@ _isc_unmet_requirement() {
 #   $4 - nameref of the completed-ids string; $5 - nameref of the failed array.
 # Returns: zero always; failures are appended to the failed array.
 _isc_install_one() {
-  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'id=%s fn=%s label=%s\n' "$1" "$2" "$3" >&2
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'id=%s fn=%s label=%s completed_ref=%s failed_ref=%s\n' "$1" "$2" "$3" "$4" "$5" >&2
   local id="$1" fn="$2" label="$3"
   local -n _completed_ref="$4" _failed_ref="$5"
   if [[ -z "$fn" ]]; then

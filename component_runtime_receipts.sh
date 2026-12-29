@@ -106,9 +106,10 @@ _isc_is_installed() {
 # Print "id<TAB>installed|absent" for every component, in manifest order.
 # Consumed by the master installer to mark install state in the aggregate menu.
 #
-# Returns:
-#   0; prints one tab-separated state line per component.
+# Parameters: none.
+# Returns: zero after printing one tab-separated state line per component.
 _isc_detect_all() {
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'parameters=none\n' >&2
   local id
   while IFS= read -r id; do
     [[ -z "$id" ]] && continue
@@ -118,4 +119,5 @@ _isc_detect_all() {
       printf '%s\tabsent\n' "$id"
     fi
   done < <(_isc_all_ids)
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '0\n' >&2
 }
