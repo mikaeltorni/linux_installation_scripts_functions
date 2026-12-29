@@ -65,7 +65,7 @@ _isc_prepare_selection_state() {
     CM_COMP_CONFIG_VALUE[$repo|$id]=""
     local status_fn
     status_fn="$(_isc_field "$id" 9)"
-    if [[ -n "$status_fn" ]] && declare -F "$status_fn" >/dev/null 2>&1; then
+    if [[ "${ISC_EXPORT_MANIFEST_DEFAULTS:-0}" != 1 && -n "$status_fn" ]] && declare -F "$status_fn" >/dev/null 2>&1; then
       CM_COMP_CONFIG_VALUE[$repo|$id]="$("$status_fn" 2>/dev/null || true)"
     fi
     CM_COMP_UNINSTALL[$repo|$id]=0

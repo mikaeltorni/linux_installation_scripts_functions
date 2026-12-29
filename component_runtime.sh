@@ -476,10 +476,14 @@ _isc_apply_request() {
     --export-selection)
       local bootstrap_mode="manifest"
       [[ "${ISC_CONFIG_EXPLICIT:-0}" == "1" ]] && bootstrap_mode="config_export"
-      _isc_prepare_selection_state
       if _isc_load_config_module; then
-        isc_bootstrap_selection "$bootstrap_mode"
-        isc_config_export_json "standalone" "${ISC_REPO_NAME:-repo}" "/dev/stdout"
+        ISC_EXPORT_MANIFEST_DEFAULTS=1 _isc_prepare_selection_state &&
+          isc_bootstrap_selection "$bootstrap_mode" &&
+          isc_config_export_json "standalone" "${ISC_REPO_NAME:-repo}" "/dev/stdout"
+      else
+        printf 'ERROR: selection export requires installation_config.sh\n' >&2
+        [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '1\n' >&2
+        return 1
       fi
       ;;
     default|all)
