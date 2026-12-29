@@ -3,6 +3,7 @@
 test_component_framework.py), driven through isolated Bash subprocesses."""
 
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -100,6 +101,36 @@ def test_core_hook_runs_when_the_config_selection_is_empty():
     assert "No components selected" in out, out
     assert "ran:a" not in out, out
     assert "ran:b" not in out, out
+
+
+def test_menu_load_failure_aborts_before_core():
+    """Reject an interactive request if the menu cannot load.
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    failure = """
+# Simulate a missing interactive menu.
+# Parameters: none. Returns: failure.
+_isc_load_menu() {
+    [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'parameters=none; status=1\n' >&2
+    return 1
+}
+"""
+    harness = CORE_HARNESS.format(repo=REPO, core_rc=0).replace(
+        'component_main "$@"', failure + 'component_main "$@"'
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        result = subprocess.run(
+            ["script", "-qec", shlex.join(["bash", "-c", harness]), "/dev/null"],
+            env={**os.environ, "HOME": tmp, "ISC_RECEIPT_DIR": tmp + "/receipts"},
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10,
+        )
+        assert result.returncode != 0, result.stdout
+        assert "Interactive menu unavailable" in result.stdout, result.stdout
+        assert not {"core", "preflight", "ran:a", "ran:b"}.intersection(result.stdout.splitlines())
+        assert not (Path(tmp) / "receipts").exists()
+    print(None)
 
 
 if __name__ == "__main__":

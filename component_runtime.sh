@@ -392,7 +392,9 @@ _isc_plan_selection() {
             return 0
           fi
         else
-          msg "Interactive menu unavailable — using installation config selection."
+          printf "ERROR: Interactive menu unavailable. Installation aborted.\n" >&2
+          [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf "1\n" >&2
+          return 1
         fi
         if _isc_load_config_module; then isc_config_prompt_save standalone "$repo"; fi
       fi

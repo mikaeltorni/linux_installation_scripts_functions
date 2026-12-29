@@ -104,7 +104,7 @@ Your installer now accepts these options:
 
 | Option | Result |
 | --- | --- |
-| none | Open the menu in a terminal, otherwise install defaults |
+| none | Open the menu in a terminal and stop if it cannot load. Without a terminal, use the configured selection or defaults. |
 | `--default`, `--all`, `--select a,b` | Install the defaults, everything, or the named components |
 | `--reconfigure a,b`, `--uninstall a,b` | Apply again or remove the named components |
 | `--list-components`, `--detect` | Show components or their install state |
