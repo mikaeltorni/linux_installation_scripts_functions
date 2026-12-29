@@ -362,7 +362,6 @@ isc_load_helpers() {
   isc_log_info "loading installer helpers from $dir"
   # shellcheck source=/dev/null
   source "$dir/installer_helpers.sh"
-  [[ -f "$dir/safe_system_action.sh" ]] && chmod +x "$dir/safe_system_action.sh" 2>/dev/null || true
   # Also expose the shared interactive hotkey-capture helper when present, so
   # every consuming installer can offer configurable hotkeys without vendoring
   # the capture logic. Optional: older framework checkouts simply skip it.
