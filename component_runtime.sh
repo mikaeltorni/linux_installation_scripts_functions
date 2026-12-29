@@ -215,7 +215,7 @@ isc_parse_arguments() {
     case "$token" in
       --default) mode=default ;;
       --all) mode=all ;;
-      --select|--reconfigure) mode=select; origin=strict; list="$value" ;;
+      --select|--reconfigure) mode="${token#--}"; origin=strict; list="$value" ;;
       --uninstall) mode=uninstall; list="$value" ;;
       -h) mode=--help ;;
       *) mode="$token"; list="$value" ;;
@@ -269,7 +269,7 @@ isc_route_readonly_args() {
 _isc_route_prepared() {
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'mode=%s origin=%s config=%s auth=%s ids=%s\n' "$1" "$2" "$3" "$4" "${*:5}" >&2
   local rc
-  _isc_validate_ids "${@:5}" || { rc=$?; [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2; exit "$rc"; }
+  _isc_validate_request_ids "$1" "${@:5}" || { rc=$?; [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2; exit "$rc"; }
   case "$1" in
     --*|uninstall)
       _isc_apply_request "$@"; rc=$?
@@ -371,9 +371,9 @@ _isc_plan_selection() {
   local mode="$1" repo="${ISC_REPO_NAME:-repo}" id rc
   shift
   ISC_PLAN_APPLY_IDS=(); ISC_PLAN_UNINSTALL_IDS=(); ISC_PLAN_ACTION=install
-  _isc_validate_ids "$@" || { [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '2\n' >&2; return 2; }
+  _isc_validate_request_ids "$mode" "$@" || { [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '2\n' >&2; return 2; }
   case "$mode" in
-    select) ISC_PLAN_APPLY_IDS=("$@") ;;
+    select|reconfigure) ISC_PLAN_APPLY_IDS=("$@") ;;
     default|all)
       _isc_resolve_derived_ids "$mode"
       ISC_PLAN_APPLY_IDS=("${_ISC_DERIVED_IDS[@]}")
@@ -392,7 +392,9 @@ _isc_plan_selection() {
             return 0
           fi
         else
-          msg "Interactive menu unavailable — using installation config selection."
+          printf "ERROR: Interactive menu unavailable. Installation aborted.\n" >&2
+          [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf "1\n" >&2
+          return 1
         fi
         if _isc_load_config_module; then isc_config_prompt_save standalone "$repo"; fi
       fi
@@ -461,7 +463,7 @@ _isc_apply_request() {
   [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'mode=%s origin=%s config=%s auth=%s ids=%s\n' "$1" "$2" "$3" "$4" "${*:5}" >&2
   local mode="$1" origin="$2" config="$3" auth="$4" rc=0
   shift 4
-  _isc_validate_ids "$@" || { [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '2\n' >&2; return 2; }
+  _isc_validate_request_ids "$mode" "$@" || { [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '2\n' >&2; return 2; }
   _isc_apply_options "$config" "$auth"
   case "$mode" in
     --list-components) _isc_list_components ;;
@@ -486,7 +488,7 @@ _isc_apply_request() {
       [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2
       return "$rc"
       ;;
-    select)    _isc_install_components "$origin" "$@"; rc=$?; [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2; return "$rc" ;;
+    select|reconfigure) _isc_install_components "$origin" "$@"; rc=$?; [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2; return "$rc" ;;
     uninstall) _isc_uninstall_components "$@"; rc=$?; [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2; return "$rc" ;;
     "")
       _isc_plan_selection "$mode" "$@" || { rc=$?; [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '%s\n' "$rc" >&2; return "$rc"; }

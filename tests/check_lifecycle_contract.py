@@ -43,6 +43,8 @@ component_main "$@"
         ['--select','alpha,alpha'], ['--uninstall','unknown'],
         ['--uninstall','alpha,unknown'], ['--uninstall','alpha,alpha'],
         ['--select'], ['--uninstall'], ['--reconfigure'],
+        ['--reconfigure', 'beta'], ['--reconfigure=alpha,beta'],
+        ['--reconfigure', ''], ['--reconfigure='], ['--reconfigure', '   '],
         ['--default','unexpected'], ['--list-components','unexpected'],
         ['--select','alpha','--uninstall','beta'],
         ['--default','--all'], ['--select','alpha,,beta'],

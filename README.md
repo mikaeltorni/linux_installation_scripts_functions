@@ -104,9 +104,9 @@ Your installer now accepts these options:
 
 | Option | Result |
 | --- | --- |
-| none | Open the menu in a terminal, otherwise install defaults |
+| none | Open the menu in a terminal and stop if it cannot load. Without a terminal, use the configured selection or defaults. |
 | `--default`, `--all`, `--select a,b` | Install the defaults, everything, or the named components |
-| `--reconfigure a,b`, `--uninstall a,b` | Apply again or remove the named components |
+| `--reconfigure a,b`, `--uninstall a,b` | Reconfigure one or more installed components, or remove the named components |
 | `--list-components`, `--detect` | Show components or their install state |
 | `--config NAME.json`, `--export-selection` | Load a saved selection or print it as JSON |
 | `--list-configurable-components`, `--list-select-configure-components`, `--list-component-config-values`, `--configure-component ID` | List or open component settings |

@@ -119,3 +119,29 @@ _isc_detect_all() {
     fi
   done < <(_isc_all_ids)
 }
+
+# Require a complete list of installed components for reconfiguration.
+# Parameters: $1 - parsed action; remaining - converted component IDs.
+# Returns: zero for accepted IDs or two before any application effects.
+_isc_validate_request_ids() {
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'mode=%s ids=%s\n' "$1" "${*:2}" >&2
+  local mode="$1" id
+  shift
+  _isc_validate_ids "$@" || { [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '2\n' >&2; return 2; }
+  if [[ "$mode" == reconfigure ]]; then
+    if (( $# == 0 )); then
+      printf 'ERROR: --reconfigure requires at least one installed component\n' >&2
+      [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '2\n' >&2
+      return 2
+    fi
+    for id in "$@"; do
+      if ! _isc_is_installed "$id"; then
+        printf 'ERROR: cannot reconfigure component without a confirmed installation: %s\n' "$id" >&2
+        [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '2\n' >&2
+        return 2
+      fi
+    done
+  fi
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '0\n' >&2
+  return 0
+}
