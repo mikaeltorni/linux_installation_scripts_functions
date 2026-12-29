@@ -60,9 +60,12 @@ component_main "$@"
     env = {key: value for key, value in os.environ.items() if not key.startswith(('ISC_', 'SUDO_'))}
     env.update(HOME=str(temporary / 'home'), XDG_CACHE_HOME=str(temporary / 'cache'), XDG_STATE_HOME=str(temporary / 'state'), PATH=str(tools) + ':/usr/bin:/bin', NETWORK_MARKER=str(marker), CALLS=str(temporary / 'calls'))
     env.pop('MT_STACK_VERBOSE', None)
+    helper.chmod(0o644)
     listed = subprocess.run(['bash', str(script), '--list-components'], text=True, capture_output=True, env=env)
     assert listed.returncode == 0 and 'alpha\tAlpha\ton' in listed.stdout, (listed.stdout, listed.stderr)
     assert listed.stderr == '', listed.stderr
+    assert helper.stat().st_mode & 0o777 == 0o644, "discovery changed helper permissions"
+    helper.chmod(exported_mode)
     for setting in ('0', '1'):
         repeated_list = subprocess.run(['bash', str(script), '--list-components'], text=True,
                                        capture_output=True, env={**env, 'MT_STACK_VERBOSE': setting}, timeout=30)
