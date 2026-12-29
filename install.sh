@@ -58,7 +58,7 @@ source "$SCRIPT_DIR/installer/components.sh"
 # Execute the parsed deployment plan and install the core with every install selection.
 # Parameters: none; consumes the parsed installer plan. Returns: operation exit status.
 main() {
-  printf 'parameters=none\n' >&2
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf 'parameters=none\n' >&2
   # Surface pre-existing definitions of the framework's environment knobs before
   # this installer applies or writes its own values. Runs only on the install
   # path so read-only queries (--list-components, --export-selection) stay clean.
@@ -73,7 +73,7 @@ main() {
   unset _isc_env_var
   isc_plan_install
   if [[ "$ISC_PLAN_ACTION" == cancel ]]; then
-    printf '0\n' >&2
+    [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '0\n' >&2
     return 0
   fi
   if [[ "$ISC_PLAN_ACTION" == install ]]; then
@@ -84,7 +84,7 @@ main() {
     isc_install_summary
     msg "Shared installer component framework deployment complete."
   fi
-  printf '0\n' >&2
+  [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '0\n' >&2
   return 0
 }
 

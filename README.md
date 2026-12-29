@@ -127,6 +127,7 @@ Every variable is optional.
 | `ISC_FUNCTIONS_REFRESH` | `0` | `1` downloads cached files again |
 | `ISC_RECEIPT_DIR` | `${XDG_STATE_HOME:-~/.local/state}/isc/receipts/<repo>` | Where install receipts are stored |
 | `ISC_CONFIG_NAME` | `default.json` | File name of the saved selection to load from `installation_configs/`, including `.json` |
+| `MT_STACK_VERBOSE` | `0` | Set to `1` to show framework diagnostics on stderr. Errors and prompts remain visible by default. |
 | `ISC_LOG_DIR` | `.log/` beside the running installer | Log directory |
 | `ISC_LOG_LEVEL` | `debug` | Lowest level logged: `verbose`, `debug`, `info`, `warn` or `error` |
 | `INSTALLER_AUTH` | `0` | `1` allows cloning missing linked repositories |

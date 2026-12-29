@@ -59,14 +59,26 @@ component_main "$@"
 ''')
     env = {key: value for key, value in os.environ.items() if not key.startswith(('ISC_', 'SUDO_'))}
     env.update(HOME=str(temporary / 'home'), XDG_CACHE_HOME=str(temporary / 'cache'), XDG_STATE_HOME=str(temporary / 'state'), PATH=str(tools) + ':/usr/bin:/bin', NETWORK_MARKER=str(marker), CALLS=str(temporary / 'calls'))
+    env.pop('MT_STACK_VERBOSE', None)
     listed = subprocess.run(['bash', str(script), '--list-components'], text=True, capture_output=True, env=env)
     assert listed.returncode == 0 and 'alpha\tAlpha\ton' in listed.stdout, (listed.stdout, listed.stderr)
+    assert listed.stderr == '', listed.stderr
+    for setting in ('0', '1'):
+        repeated_list = subprocess.run(['bash', str(script), '--list-components'], text=True,
+                                       capture_output=True, env={**env, 'MT_STACK_VERBOSE': setting}, timeout=30)
+        assert repeated_list.returncode == 0 and repeated_list.stdout == listed.stdout
+        if setting == '1':
+            assert 'arguments=' in repeated_list.stderr, repeated_list.stderr
+        else:
+            assert repeated_list.stderr == '', repeated_list.stderr
     assert not (temporary / 'calls').exists()
     installed = subprocess.run(['bash', str(script), '--select', 'alpha'], text=True, capture_output=True, env=env)
+    assert installed.stderr == '', installed.stderr
     assert installed.returncode == 0, (installed.stdout, installed.stderr)
     assert (temporary / 'calls').read_text() == 'alpha\n'
     rejected = subprocess.run(['bash', str(script), '--unknown-option'], text=True, capture_output=True, env=env)
-    assert rejected.returncode != 0
+    assert rejected.returncode == 2 and 'ERROR: unknown option' in rejected.stderr, rejected.stderr
+    assert len(rejected.stderr.splitlines()) == 1, rejected.stderr
     assert (temporary / 'calls').read_text() == 'alpha\n'
     assert not marker.exists(), 'Isolated consumer attempted a network download'
     assert helper.stat().st_mode == exported_mode

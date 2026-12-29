@@ -23,6 +23,7 @@ optional):
 | `ISC_FUNCTIONS_DIR` | Explicit path to this framework checkout | repo of the caller | `component_loader.sh`, `standalone_bootstrap.sh` |
 | `ISC_FUNCTIONS_REPO` / `ISC_FUNCTIONS_RAW` / `ISC_FUNCTIONS_REF` / `ISC_FUNCTIONS_REFRESH` | Download source, raw base URL, pinned ref, and refresh flag for the hash-verified fallback | owner repo / `raw.githubusercontent.com` / pinned commit SHA / `0` | `component_loader.sh`, `component_runtime.sh` |
 | `ISC_FUNCTIONS_PINNED_REF` | Pinned full commit SHA downloads are verified against | `33d7d1306ec15a46ac11523c540008efc132af08` | `component_loader.sh`, `component_runtime.sh` |
+| `MT_STACK_VERBOSE` | Set to `1` to print internal installer arguments and status codes on stderr. This does not change file logging. | `0` | Component loader, runtime, configuration export and menu |
 | `ISC_LOG_DIR` / `ISC_LOG_NAME` / `ISC_LOG_LEVEL` / `ISC_LOG_TAG` | Log directory, file name, minimum level, context tag | `${SCRIPT_DIR:-$PWD}/.log` / `installer_components.log` / `debug` / `$ISC_REPO_NAME` else `framework` | `component_logging.sh` |
 | `ISC_MENU_DEBUG` | `1` unlocks debug-only aggregate-menu actions (`[l] log state`) | unset | `component_menu_aggregate.sh` |
 | `ISC_MONITOR_LIST` | Override monitor detection for headless runs and tests | auto-detected | `monitor_layout.sh` |
