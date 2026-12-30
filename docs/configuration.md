@@ -30,6 +30,7 @@ optional):
 | `ISC_MENU_RAW_URL` | Override the pinned menu-engine download URL | pinned raw URL | `component_runtime.sh` |
 | `ISC_CONFIG_NAME` / `ISC_CONFIG_REPO_ROOT` / `ISC_CONFIG_EXPLICIT` / `ISC_CONFIG_BASELINE_JSON` | Installation-config selection and provenance knobs | `default.json` / caller repo / `0` / unset | `installation_config.sh`, `component_runtime.sh` |
 | `ISC_REPO_NAME` / `ISC_REPO_LABEL` / `ISC_CORE` / `ISC_PREFLIGHT` / `ISC_POSTFLIGHT` / `ISC_COMPONENTS` | Per-consumer runtime contract (name, label, hooks, component manifest) | `repo` / `installer` / unset / unset / unset / consumer-defined | `component_runtime*.sh` |
+| `ISC_PREFLIGHT_REQUIRED` | Set to `1` to stop before installing components if preflight is missing or fails | `0` | `component_runtime_operations.sh` |
 | `ISC_EXPORT_MANIFEST_DEFAULTS` | Export manifest defaults instead of prompting | `0` | `component_runtime_state.sh`, `scripts/generate_installation_configs.sh` |
 | `ISC_REPO_URL_ALLOWLIST` | URL prefixes `ensure_linked_repository` may clone (fail closed) | `https://github.com/mikaeltorni/` | `installer_helpers.sh` |
 | `ISC_HOTKEY_INTERACTIVE` / `ISC_HOTKEY_CONFLICTS_FN` | Enable press-to-capture hotkey prompts; conflict-check callback | `0` / unset | `hotkey_capture.sh` |

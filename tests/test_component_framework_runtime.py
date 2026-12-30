@@ -233,6 +233,37 @@ def test_preflight_and_postflight_run_once():
     assert out.index("preflight") < out.index("ran:a") < out.index("postflight")
 
 
+def test_required_install_hooks():
+    """Check that required setup gates real component installs.
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    for required, callback, selection, status in (
+        ("1", "pre", "alpha,beta", 2),
+        ("1", "pre", "", 0),
+        ("1", "missing", "alpha", 2),
+        ("1", "", "alpha", 2),
+        ("", "pre", "alpha", 0),
+    ):
+        case = required, callback, selection
+        script = HARNESS.replace('ISC_PREFLIGHT="pre"', f'ISC_PREFLIGHT="{callback}"')
+        script = script.replace('echo "preflight"', 'echo "preflight"; return 7')
+        with tempfile.TemporaryDirectory() as home:
+            result = subprocess.run(
+                ["bash", "-c", script, "bash", "--select", selection],
+                env={"HOME": home, "ISC_PREFLIGHT_REQUIRED": required},
+                text=True, capture_output=True, timeout=10,
+            )
+        assert result.returncode == status, (case, result)
+        lines = result.stdout.splitlines()
+        assert lines.count("preflight") == int(bool(selection) and callback == "pre"), case
+        assert ("ran:a" in lines) == bool(selection and not status), case
+        assert ("ran:b" in lines) == bool("beta" in selection and not status), case
+        assert ("postflight" in lines) == bool(selection and not status), case
+    print(None)
+
+
 def test_unknown_component_is_rejected():
     """Reject unknown components without running installation hooks.
 
