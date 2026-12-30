@@ -234,33 +234,39 @@ def test_preflight_and_postflight_run_once():
 
 
 def test_required_install_hooks():
-    """Check that required setup gates real component installs.
+    """Check required and advisory callbacks around real component installs.
     Parameters: none.
     Returns: None.
     """
     print("parameters=none")
-    for required, callback, selection, status in (
-        ("1", "pre", "alpha,beta", 2),
-        ("1", "pre", "", 0),
-        ("1", "missing", "alpha", 2),
-        ("1", "", "alpha", 2),
-        ("", "pre", "alpha", 0),
-    ):
-        case = required, callback, selection
-        script = HARNESS.replace('ISC_PREFLIGHT="pre"', f'ISC_PREFLIGHT="{callback}"')
-        script = script.replace('echo "preflight"', 'echo "preflight"; return 7')
-        with tempfile.TemporaryDirectory() as home:
-            result = subprocess.run(
-                ["bash", "-c", script, "bash", "--select", selection],
-                env={"HOME": home, "ISC_PREFLIGHT_REQUIRED": required},
-                text=True, capture_output=True, timeout=10,
-            )
-        assert result.returncode == status, (case, result)
-        lines = result.stdout.splitlines()
-        assert lines.count("preflight") == int(bool(selection) and callback == "pre"), case
-        assert ("ran:a" in lines) == bool(selection and not status), case
-        assert ("ran:b" in lines) == bool("beta" in selection and not status), case
-        assert ("postflight" in lines) == bool(selection and not status), case
+    for phase in ("pre", "post"):
+        hook = f"ISC_{phase.upper()}FLIGHT"
+        for required, callback, selection, hook_rc, status in (
+            ("1", phase, "alpha,beta", 7, 2),
+            ("1", phase, "alpha,beta", 0, 0),
+            ("1", phase, "", 7, 0),
+            ("1", "missing", "alpha", 7, 2),
+            ("1", "", "alpha", 7, 2),
+            ("", phase, "alpha", 7, 0),
+        ):
+            case = phase, required, callback, selection, hook_rc
+            script = HARNESS.replace(f'{hook}="{phase}"', f'{hook}="{callback}"')
+            marker = f'echo "{phase}flight"'
+            script = script.replace(marker, f"{marker}; return {hook_rc}")
+            with tempfile.TemporaryDirectory() as home:
+                result = subprocess.run(
+                    ["bash", "-c", script, "bash", "--select", selection],
+                    env={"HOME": home, f"{hook}_REQUIRED": required},
+                    text=True, capture_output=True, timeout=10,
+                )
+            assert result.returncode == status, (case, result)
+            lines = result.stdout.splitlines()
+            ran = bool(selection and (phase == "post" or not status))
+            assert lines.count(f"{phase}flight") == int(bool(selection) and callback == phase), case
+            assert ("ran:a" in lines) == ran, case
+            assert ("ran:b" in lines) == ("beta" in selection and ran), case
+            if phase == "pre":
+                assert ("postflight" in lines) == ran, case
     print(None)
 
 
