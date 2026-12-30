@@ -76,6 +76,11 @@ components run. A missing or failing hook returns status 2 and skips all
 components and postflight. By default a failing hook warns and installation
 continues. Empty selections skip the hook in either mode.
 
+Set `ISC_POSTFLIGHT_REQUIRED=1` when final work must succeed. After one or more
+components run, a missing or failing postflight returns status 2. Completed
+component actions remain in place. By default a failing postflight warns
+and continues. Empty selections skip postflight.
+
 * `detect_fn` returns 0 when the component is already installed on this machine.
   Return 1 for absence. A higher status stops detection and menu preparation,
   and fails any dependent installation that relies on the check. Check for an

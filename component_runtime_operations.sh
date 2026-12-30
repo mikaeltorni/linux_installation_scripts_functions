@@ -219,8 +219,9 @@ _isc_install_components() {
     _isc_install_one "$id" "$fn" "$label" completed failed
   done
   # Optional postflight (e.g. audits, sudo-required summaries) after components.
-  if (( ran > 0 )); then
-    _isc_run_install_hook postflight "${ISC_POSTFLIGHT:-}" 0
+  if (( ran > 0 )) && ! _isc_run_install_hook postflight "${ISC_POSTFLIGHT:-}" "${ISC_POSTFLIGHT_REQUIRED:-0}"; then
+    [[ ${MT_STACK_VERBOSE:-0} != 1 ]] || printf '2\n' >&2
+    return 2
   fi
 
   if (( ran == 0 )); then

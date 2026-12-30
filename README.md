@@ -116,6 +116,7 @@ Your installer now accepts these options:
 | `--help` | Show the usage text |
 
 Set `ISC_PREFLIGHT_REQUIRED=1` in your installer when components depend on successful setup. A missing or failed setup hook stops the install before any component runs.
+Set `ISC_POSTFLIGHT_REQUIRED=1` when installation also needs a successful final step.
 
 The [guide to writing installers](docs/writing-installers.md) covers hooks, sections, dependencies, settings and menu keys. To ship the framework with your project, see [generated standalone installer support](docs/standalone-support.md).
 
