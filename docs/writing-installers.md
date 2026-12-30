@@ -71,6 +71,11 @@ stays a no-op — which means a blank selection skips it and the core would neve
 be installed. Keep `ISC_PREFLIGHT` for per-run environment setup (session bus,
 device selection) and `ISC_POSTFLIGHT` for end-of-run summaries.
 
+Set `ISC_PREFLIGHT_REQUIRED=1` for setup such as a build that must succeed before
+components run. A missing or failing hook returns status 2 and skips all
+components and postflight. By default a failing hook warns and installation
+continues. Empty selections skip the hook in either mode.
+
 * `detect_fn` returns 0 when the component is already installed on this machine.
   Return 1 for absence. A higher status stops detection and menu preparation,
   and fails any dependent installation that relies on the check. Check for an
